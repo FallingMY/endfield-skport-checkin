@@ -1283,7 +1283,7 @@ func openToastWindow(svc *AppService, fromPanel bool) {
 		Height:          toastHeight,
 		Frameless:       true,
 		Transparent:     true,
-		Panel:           true,
+		Panel:           runtime.GOOS == "darwin", // On Windows 11, Panel triggers DWMWCP_ROUND which draws an outer border + shadow around transparent windows.
 		AlwaysOnTop:     true,
 		SkipTaskbar:     true,
 		DisableResize:   true,
@@ -1293,6 +1293,7 @@ func openToastWindow(svc *AppService, fromPanel bool) {
 		CornerRadius:    0,
 		BackgroundColor: "#00000000",
 	})
+	configureToastWindowPlatform(win)
 	win.OnClosed(func() {
 		svc.mu.Lock()
 		isFromPanel := svc.toastFromPanel
