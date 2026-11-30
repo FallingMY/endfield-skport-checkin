@@ -571,6 +571,7 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
   let manualExpanded = false;
   let logsExpanded = initialTab === "logs";
   let delaySaveTimer: number | undefined;
+  let lastRenderedStatusKey = "";
   let captureStage = "";
   let captureMessage = "";
   let capturedRoles: BindingRole[] = [];
@@ -662,8 +663,10 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
           : m.hintCacheUntil(expTime)
         : m.hintEphemeral;
 
+    let feedbackKey = "";
     let feedbackHtml = "";
     if (isChecking) {
+      feedbackKey = `checking:${boot.resolvedLanguage}`;
       feedbackHtml = `
         ${renderAlert("info", m.statusCheckingTitle, m.statusCheckingDesc)}
         <div class="ef-progress-row" style="margin-top: 10px;">
@@ -671,50 +674,84 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
         </div>`;
     } else if (lastSignIn) {
       const awards = lastSignIn.awards && lastSignIn.awards.length > 0 ? lastSignIn.awards : lastSignIn.tomorrowAwards;
+      feedbackKey = `signin:${boot.resolvedLanguage}:${lastSignIn.signedAt}:${lastSignIn.alreadySigned}:${awards?.length || 0}`;
       feedbackHtml = renderCompletionBanner(
         lastSignIn.alreadySigned ? m.toastAlreadySignedTitle : m.toastSignInDoneTitle,
         lastSignIn.message || m.toastSignInDoneFallbackDesc,
         awards,
       );
     } else if (!boot.hasCredentials) {
+      feedbackKey = `nocreds:${boot.resolvedLanguage}`;
       feedbackHtml = renderAlert("warning", m.statusNoCredsTitle, m.statusNoCredsDesc);
     } else if (boot.credentialsExpired || boot.authState === "expired") {
+      feedbackKey = `expired:${boot.resolvedLanguage}:${boot.initError || ""}`;
       feedbackHtml = renderExpiredSweep(
         renderAlert("danger", m.toastExpiredTitle, boot.initError || m.statusExpiredFallback),
         0,
       );
     } else if (boot.initError) {
+      feedbackKey = `error:${boot.resolvedLanguage}:${boot.initError}`;
       feedbackHtml = renderAlert("danger", m.statusQueryFailedTitle, boot.initError);
     } else if (lastStatus?.signedToday) {
+      const rewards = rewardsFromStatus(lastStatus);
+      feedbackKey = `signed:${boot.resolvedLanguage}:${lastStatus.checkedAt}:${rewards.length}`;
       feedbackHtml = renderCompletionBanner(
         m.toastAlreadySignedTitle,
         expTime ? m.statusSignedCachedDesc(expTime) : m.statusSignedDoneDesc,
-        rewardsFromStatus(lastStatus),
+        rewards,
       );
     } else if (lastStatus && !lastStatus.signedToday) {
+      feedbackKey = `unsigned:${boot.resolvedLanguage}`;
       feedbackHtml = renderAlert("info", m.toastUnsignedTitle, m.statusUnsignedDesc);
     } else {
+      feedbackKey = `waiting:${boot.resolvedLanguage}`;
       feedbackHtml = renderAlert("info", m.statusWaitingTitle, m.statusWaitingDesc);
     }
 
-    const roleDisplay = boot.gameId
-      ? `${boot.roleNickname ? `${esc(boot.roleNickname)} · ` : ""}${esc(boot.gameId)} · ${esc(serverLabel(serverVal))}`
-      : esc(m.statRoleUnbound);
+    const roleDisplayText = boot.gameId
+      ? `${boot.roleNickname ? `${boot.roleNickname} · ` : ""}${boot.gameId} · ${serverLabel(serverVal)}`
+      : m.statRoleUnbound;
+
+    // If the feedback block represents the exact same state (e.g. toast card closing
+    // 3s after sign-in already completed), patch only the controls & hint in-place so
+    // CompletionBanner / expired-sweep animations never replay a second time.
+    const existingFb = document.getElementById("status-feedback");
+    if (existingFb && lastRenderedStatusKey === feedbackKey) {
+      const roleValEl = document.getElementById("status-role-val");
+      if (roleValEl) roleValEl.textContent = roleDisplayText;
+      const badgeSlot = document.getElementById("status-auth-slot");
+      if (badgeSlot) badgeSlot.innerHTML = renderAuthBadge(boot.authState, isChecking);
+      const hintEl = document.getElementById("status-cache-hint");
+      if (hintEl) hintEl.textContent = cacheHint;
+      const btnCheckEl = document.getElementById("btn-check") as HTMLButtonElement | null;
+      if (btnCheckEl) {
+        btnCheckEl.disabled = isChecking || toastActive;
+        btnCheckEl.textContent = isChecking ? m.btnRefreshing : m.btnRefresh;
+      }
+      const btnSigninEl = document.getElementById("btn-signin") as HTMLButtonElement | null;
+      const signinLabelEl = document.getElementById("signin-label");
+      const signinSpinEl = document.getElementById("signin-spin") as HTMLElement | null;
+      if (btnSigninEl) btnSigninEl.disabled = isChecking || toastActive;
+      if (signinLabelEl) signinLabelEl.textContent = toastActive ? m.btnCardCheckingIn : m.btnCheckInNow;
+      if (signinSpinEl) signinSpinEl.hidden = !toastActive;
+      return;
+    }
+    lastRenderedStatusKey = feedbackKey;
 
     bodyEl.innerHTML = `
       <section class="ed-pane">
         <div class="ed-stat-grid">
           <div class="ed-stat">
             <div class="ed-stat-label">${esc(m.statRoleLabel)}</div>
-            <div class="ed-stat-val">${roleDisplay}</div>
+            <div class="ed-stat-val" id="status-role-val">${esc(roleDisplayText)}</div>
           </div>
-          ${renderAuthBadge(boot.authState, isChecking)}
+          <span id="status-auth-slot">${renderAuthBadge(boot.authState, isChecking)}</span>
         </div>
 
         <div id="status-feedback">${feedbackHtml}</div>
 
         <div class="ed-action-bar">
-          <span class="ed-save-msg">${esc(cacheHint)}</span>
+          <span class="ed-save-msg" id="status-cache-hint">${esc(cacheHint)}</span>
           <div style="display:flex;gap:10px;">
             <button class="ef-btn ef-btn-light" id="btn-check" ${isChecking || toastActive ? "disabled" : ""}>${esc(isChecking ? m.btnRefreshing : m.btnRefresh)}</button>
             <button class="ef-btn ef-btn-action" id="btn-signin" ${isChecking || toastActive ? "disabled" : ""}>
@@ -1226,6 +1263,9 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
 
   const switchTab = async (next: PanelTab, animate: boolean) => {
     activeTab = next;
+    if (next !== "status") {
+      lastRenderedStatusKey = "";
+    }
     mainTabs.querySelectorAll<HTMLButtonElement>(".ed-seg-btn").forEach((b) => {
       b.setAttribute("aria-selected", String(b.dataset.tab === next));
     });
