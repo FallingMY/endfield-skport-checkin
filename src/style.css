@@ -1,0 +1,1617 @@
+/* ==========================================================================
+ * ENDFIELD // SKPORT CHECK-IN
+ * Aligned with icaruszezen/endfield-ui design specification:
+ *  - Bottom-right ephemeral popup: Game AnimatedDialog shell + CompletionBanner
+ *  - Manual management panel: Website Industrial Editorial light theme
+ * ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* 官网实测纯灰中性阶（R = G = B） */
+  --ef-surface: #ffffff;
+  --ef-surface-raised: #fafafa;
+  --ef-surface-sunken: #f2f2f2;
+  --ef-surface-muted: #e6e6e6;
+  --ef-surface-inverse: #191919;
+
+  --ef-ink: #191919;
+  --ef-ink-secondary: #626262;
+  --ef-ink-tertiary: #8a8a8a;
+  --ef-ink-disabled: #b3b3b3;
+  --ef-ink-inverse: #ffffff;
+
+  --ef-line: #d9d9d9;
+  --ef-line-strong: #b3b3b3;
+
+  /* 行动与强调 */
+  --ef-action: #fffa00;
+  --ef-action-pressed: #eeea00;
+  --ef-on-action: #191919;
+  --ef-accent-ink: #6b5d00;
+
+  /* 中性控件（官网实测） */
+  --ef-button: #383838;
+  --ef-button-hover: #484848;
+  --ef-button-pressed: #282828;
+  --ef-on-button: #eeeeee;
+  --ef-disabled: #b3b3b3;
+  --ef-on-disabled: #626262;
+
+  /* 状态与角色色（亮色表面 ≥ 4.5:1） */
+  --ef-danger: #de0909;
+  --ef-success: #007f43;
+  --ef-warning: #b74e00;
+  --ef-info: #25759f;
+  --ef-notice: #fc6c00;
+  --ef-confirm: #00d872;
+  --ef-alert: #f62a2a;
+
+  /* 字体角色 */
+  --font-sans: "HarmonyOS Sans SC", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-latin: "Outfit", "HarmonyOS Sans SC", system-ui, sans-serif;
+  --font-tech: "Space Grotesk", "HarmonyOS Sans SC", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, "SF Mono", Consolas, monospace;
+
+  /* 圆角与零偏移环境阴影 */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --shadow-xs: 0 0 4px rgb(0 0 0 / 0.25);
+  --shadow-sm: 0 0 8px rgb(0 0 0 / 0.22);
+  --shadow-md: 0 0 12px rgb(0 0 0 / 0.24);
+  --shadow-lg: 0 0 20px rgb(0 0 0 / 0.28);
+
+  /* 时长与缓动（不带过冲） */
+  --duration-instant: 50ms;
+  --duration-fast: 200ms;
+  --duration-base: 300ms;
+  --duration-slower: 600ms;
+  --ease-standard: ease;
+  --ease-emphasis: ease-in-out;
+  --ease-exit: ease-out;
+  --motion-shift: 4px;
+  --motion-shift-lg: 8px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ef-ink);
+  background: transparent;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+body.panel-mode {
+  background: var(--ef-surface);
+  overflow: hidden;
+}
+
+/* ==========================================================================
+ * 1. SIGNATURE KEYFRAMES (from endfield-ui theme.css & animated-dialog.css)
+ * ========================================================================== */
+
+/* 官网实测：三次短促闪烁后点亮（设备通电节奏） */
+@keyframes ef-flicker {
+  0% { opacity: 0; }
+  10% { opacity: 0.5; }
+  11% { opacity: 0; }
+  20% { opacity: 0.5; }
+  21% { opacity: 0; }
+  40% { opacity: 0.5; }
+  41% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* 分节标题三步入场 */
+@keyframes ef-slide-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes ef-turn-in {
+  from { transform: rotate(-45deg); }
+  to { transform: rotate(0); }
+}
+
+@keyframes ef-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* 位移淡入（方向提示，不滑行） */
+@keyframes ef-shift-in {
+  from {
+    opacity: 0;
+    translate: var(--shift-x, 0) var(--shift-y, 0);
+  }
+}
+
+/* 从左往右擦入（CompletionBanner 色带） */
+@keyframes ef-wipe-in {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+/* 凭据过期红幕横扫：红色矩形从左到右生长铺满 → 短暂定格警示 → 左缘从左到右扫出露出内容 */
+@keyframes ef-red-sweep {
+  0% { clip-path: inset(0 100% 0 0); }
+  42% { clip-path: inset(0 0 0 0); }
+  54% { clip-path: inset(0 0 0 0); }
+  100% { clip-path: inset(0 0 0 100%); }
+}
+
+@keyframes ef-red-reveal-body {
+  0%, 44% { opacity: 0; }
+  45%, 100% { opacity: 1; }
+}
+
+/* 不确定进度：40% 信号黄块在轨道上匀速往返 */
+@keyframes ef-indeterminate {
+  from { transform: translateX(0); }
+  to { transform: translateX(150%); }
+}
+
+/* 行内加载方块匀速旋转 */
+@keyframes ef-spin {
+  to { transform: rotate(1turn); }
+}
+
+/* AnimatedDialog 纯矩形横向生长 / 收缩 + 内容裁剪（无缩放） */
+@keyframes ef-ad-grow-in {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes ef-ad-shrink-out {
+  from { clip-path: inset(0 0 0 0); }
+  to { clip-path: inset(0 100% 0 0); }
+}
+
+/* 分隔条下沿留 10px 给朝下黄色小三角，避免被裁切 */
+@keyframes ef-ad-sep-in {
+  from { clip-path: inset(0 100% -10px 0); }
+  to { clip-path: inset(0 0 -10px 0); }
+}
+
+@keyframes ef-ad-sep-out {
+  from { clip-path: inset(0 0 -10px 0); }
+  to { clip-path: inset(0 100% -10px 0); }
+}
+
+/* 图标槽内纯水平平移进出（不缩放） */
+@keyframes ef-ad-icon-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ef-ad-icon-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+
+/* ==========================================================================
+ * 2. SHARED CONTROLS (4px rounded-sm buttons, Alert, Progress, Completion)
+ * ========================================================================== */
+
+.ef-btn {
+  --app-region: no-drag;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  min-width: 76px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+              color var(--duration-fast) var(--ease-standard);
+}
+
+.ef-btn:focus-visible {
+  outline: 2px solid var(--ef-ink);
+  outline-offset: 2px;
+}
+
+.ef-btn:disabled {
+  background: var(--ef-disabled) !important;
+  color: var(--ef-on-disabled) !important;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* 默认中性按钮 control */
+.ef-btn-control {
+  background: var(--ef-button);
+  color: var(--ef-on-button);
+  box-shadow: var(--shadow-xs);
+}
+
+@media (hover: hover) {
+  .ef-btn-control:hover:not(:disabled) {
+    background: var(--ef-button-hover);
+    color: #ffffff;
+  }
+}
+
+.ef-btn-control:active:not(:disabled) {
+  background: var(--ef-button-pressed);
+  color: #ffffff;
+}
+
+/* 次要浅色按钮 light：#f2f2f2 叠 8% 墨色 4px 点阵 */
+.ef-btn-light {
+  background-color: var(--ef-surface-sunken);
+  background-image: radial-gradient(circle, rgb(25 25 25 / 0.08) 0.75px, transparent 1px);
+  background-size: 4px 4px;
+  color: var(--ef-ink);
+  box-shadow: var(--shadow-xs);
+}
+
+@media (hover: hover) {
+  .ef-btn-light:hover:not(:disabled) {
+    background-color: var(--ef-surface-raised);
+  }
+}
+
+.ef-btn-light:active:not(:disabled) {
+  background-color: var(--ef-surface-muted);
+}
+
+/* 唯一主行动按钮 action：信号黄底、墨字、右侧深黄分隔线；悬停底色不变仅分隔线加深 */
+.ef-btn-action {
+  background: var(--ef-action);
+  color: var(--ef-on-action);
+  font-weight: 600;
+  padding-left: 16px;
+  padding-right: 30px;
+  box-shadow: var(--shadow-md);
+}
+
+.ef-btn-action::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 18px;
+  width: 2px;
+  background: rgb(25 25 25 / 0.1);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .ef-btn-action:hover:not(:disabled)::after {
+    background: rgb(25 25 25 / 0.16);
+  }
+}
+
+.ef-btn-action:active:not(:disabled) {
+  background: var(--ef-action-pressed);
+}
+
+.ef-btn-action:active:not(:disabled)::after {
+  background: rgb(25 25 25 / 0.22);
+}
+
+/* 按钮内加载旋转小方块：不挤动文字 */
+.ef-spinner-slot {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 9px;
+  height: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.ef-spinner-box {
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  animation: ef-spin 1s linear infinite;
+}
+
+/* 灰轨 + 信号黄进度条（规范：进度归黄） */
+.ef-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ef-progress-track {
+  position: relative;
+  flex: 1;
+  height: 5px;
+  background: var(--ef-line);
+  overflow: hidden;
+}
+
+.ef-progress-fill {
+  height: 100%;
+  background: var(--ef-action);
+  transform-origin: left;
+  transition: width 90ms linear;
+}
+
+.ef-progress-fill.indeterminate {
+  width: 40% !important;
+  transition: none;
+  animation: ef-indeterminate 1.2s linear infinite alternate;
+}
+
+.ef-progress-value {
+  font-family: var(--font-tech);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ef-ink);
+  min-width: 48px;
+  text-align: right;
+}
+
+.ef-progress-value.paused {
+  color: var(--ef-warning);
+}
+
+/* 提示条 Alert：无整圈外框，靠底色差 + 左缘 4px 语义色条 + 形状各异图标 */
+.ef-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--ef-surface-raised);
+  border-left: 4px solid var(--ef-info);
+}
+
+.ef-alert.tone-success { border-left-color: var(--ef-success); }
+.ef-alert.tone-warning { border-left-color: var(--ef-warning); }
+.ef-alert.tone-danger  { border-left-color: var(--ef-danger); }
+
+.ef-alert-icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  color: var(--ef-info);
+}
+
+.ef-alert.tone-success .ef-alert-icon { color: var(--ef-success); }
+.ef-alert.tone-warning .ef-alert-icon { color: var(--ef-warning); }
+.ef-alert.tone-danger  .ef-alert-icon { color: var(--ef-danger); }
+
+.ef-alert-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ef-ink);
+  line-height: 1.3;
+}
+
+.ef-alert-desc {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ef-ink-secondary);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+/* 奖励物品格卡片（对齐 endfield-ui ItemSlot 工业直角风格） */
+.ef-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ef-reward-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px 5px 5px;
+  background: var(--ef-surface-raised);
+  border: 1px solid var(--ef-line);
+}
+
+.ef-reward-icon-box {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--ef-surface-sunken);
+  overflow: hidden;
+}
+
+.ef-reward-icon-box::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--ef-line-strong);
+  pointer-events: none;
+}
+
+.ef-reward-icon-img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  object-position: center;
+  display: block;
+}
+
+.ef-reward-icon-fallback {
+  width: 22px;
+  height: 22px;
+  color: var(--ef-ink-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ef-reward-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ef-reward-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ef-ink);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.ef-reward-qty {
+  font-family: var(--font-tech);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ef-notice);
+  line-height: 1.1;
+}
+
+/* 反转完成横幅内的物品卡（暗底 + 信号黄数量） */
+.ef-completion .ef-reward-card {
+  background: #242424;
+  border-color: #3a3a3a;
+}
+
+.ef-completion .ef-reward-icon-box {
+  background: #141414;
+}
+
+.ef-completion .ef-reward-icon-box::after {
+  background: var(--ef-action);
+}
+
+.ef-completion .ef-reward-icon-fallback {
+  color: #8a8a8a;
+}
+
+.ef-completion .ef-reward-name {
+  color: #fafafa;
+}
+
+.ef-completion .ef-reward-qty {
+  color: var(--ef-action);
+}
+
+/* 完成横幅 CompletionBanner（明暗反转从左擦入 + 晚 200ms 内容归位 + 图标通电三连闪） */
+.ef-completion {
+  position: relative;
+  overflow: hidden;
+  background: var(--ef-surface-inverse);
+  color: var(--ef-ink-inverse);
+  padding: 12px 14px 12px 16px;
+  border-left: 4px solid var(--ef-action);
+  animation: ef-wipe-in var(--duration-base) var(--ease-exit) both;
+}
+
+.ef-completion-ghost {
+  position: absolute;
+  right: 8px;
+  bottom: -6px;
+  font-family: var(--font-latin);
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: transparent;
+  -webkit-text-stroke: 1px rgb(255 255 255 / 0.16);
+  pointer-events: none;
+  mask-image: linear-gradient(to left, black 40%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to left, black 40%, transparent 100%);
+}
+
+.ef-completion-inner {
+  position: relative;
+  z-index: 1;
+  --shift-x: -8px;
+  animation: ef-shift-in var(--duration-base) var(--ease-exit) 200ms both;
+}
+
+.ef-completion-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ef-completion-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--ef-action);
+  flex-shrink: 0;
+  animation: ef-flicker var(--duration-slower) linear 160ms both;
+}
+
+.ef-completion-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ef-action);
+  letter-spacing: 0.01em;
+}
+
+.ef-completion-desc {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #b3b3b3;
+}
+
+.ef-hazard-strip {
+  height: 6px;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--ef-action) 0 10px,
+    var(--ef-surface-inverse) 10px 20px
+  );
+}
+
+/* 凭据过期醒目红幕揭开容器 */
+.ef-expired-reveal {
+  position: relative;
+  overflow: hidden;
+}
+
+.ef-expired-inner {
+  animation: ef-red-reveal-body 640ms linear var(--sweep-delay, 0ms) both;
+}
+
+.ef-expired-wipe {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: var(--ef-danger);
+  pointer-events: none;
+  animation: ef-red-sweep 640ms cubic-bezier(0.25, 0, 0.2, 1) var(--sweep-delay, 0ms) both;
+}
+
+/* 令牌有效性状态签（直角，对齐 endfield-ui Tag 语义） */
+.ef-auth-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  font-family: var(--font-tech);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  background: var(--ef-surface-muted);
+  color: var(--ef-ink-secondary);
+}
+
+.ef-auth-badge .dot {
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.ef-auth-badge.auth-valid,
+.ef-auth-badge.auth-refreshed {
+  background: var(--ef-surface-sunken);
+  color: var(--ef-success);
+}
+
+.ef-auth-badge.auth-expired,
+.ef-auth-badge.auth-error {
+  background: var(--ef-danger);
+  color: #ffffff;
+}
+
+.ef-auth-badge.auth-unbound {
+  background: var(--ef-surface-sunken);
+  color: var(--ef-warning);
+}
+
+.ed-stat-grid {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* 真实微标行 */
+.ef-micro-row {
+  font-family: var(--font-tech);
+  font-size: 11px;
+  color: var(--ef-ink-secondary);
+  letter-spacing: 0.02em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ef-mode-tag {
+  font-family: var(--font-tech);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--ef-action);
+  color: var(--ef-on-action);
+  line-height: 1.1;
+}
+
+/* ==========================================================================
+ * 3. BOTTOM-RIGHT POPUP: Game AnimatedDialog Shell (proportional compact)
+ * ========================================================================== */
+
+.ef-ad-stage {
+  padding: 12px;
+  width: 436px;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  /* 环境阴影挂在父级，会实时贴合 .ef-ad 裁剪生长/收缩的矩形边界 */
+  filter: drop-shadow(0 0 14px rgb(0 0 0 / 0.24));
+}
+
+.ef-ad {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  isolation: isolate;
+}
+
+.ef-ad__header {
+  position: relative;
+  flex-shrink: 0;
+  --app-region: drag;
+}
+
+/* 顶部黄灰饰条 */
+.ef-ad__top-strip {
+  display: flex;
+  align-items: stretch;
+  width: 248px;
+  max-width: 78%;
+  height: 13px;
+  transform-origin: left;
+}
+
+.ef-ad__yellow-block {
+  flex: 0 0 38px;
+  background: #ffff21;
+}
+
+.ef-ad__top-deco {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 5px;
+  background: #999999;
+  color: #363636;
+  font-family: var(--font-latin);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.ef-ad-plus {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+}
+
+/* 主标题带 */
+.ef-ad__title-band {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  height: 44px;
+  overflow: hidden;
+  background: #363636;
+}
+
+.ef-ad__icon-slot {
+  flex: 0 0 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #484848;
+  color: #d3d3d3;
+}
+
+.ef-ad__icon {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ef-ad__title {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-right: 68px;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ef-ad__title-deco {
+  position: absolute;
+  right: -4px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: rgb(255 255 255 / 0.055);
+  font-family: var(--font-latin);
+  font-size: 64px;
+  font-weight: 700;
+  letter-spacing: -4px;
+  pointer-events: none;
+  line-height: 1;
+}
+
+/* 右上操作区：设置按钮 + 黄色关闭方块 */
+.ef-ad__close-motion {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  --app-region: no-drag;
+}
+
+.ef-ad__settings {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  padding: 0;
+  background: #484848;
+  color: #d3d3d3;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+              color var(--duration-fast) var(--ease-standard);
+}
+
+.ef-ad__settings svg {
+  width: 15px;
+  height: 15px;
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .ef-ad__settings:hover {
+    background: #585858;
+    color: #ffff21;
+  }
+  .ef-ad__settings:hover svg {
+    transform: rotate(45deg);
+  }
+}
+
+.ef-ad__settings:active {
+  background: #282828;
+}
+
+.ef-ad__close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  padding: 0;
+  background: #ffff21;
+  color: #363636;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.ef-ad__close svg {
+  width: 15px;
+  height: 15px;
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .ef-ad__close:hover {
+    background: #eeea00;
+  }
+  .ef-ad__close:hover svg {
+    transform: rotate(90deg);
+  }
+}
+
+.ef-ad__close:active {
+  background: #e6de01;
+}
+
+/* 标志性黄灰双色分隔条 + 朝下黄色小三角 */
+.ef-ad__separator {
+  position: relative;
+  z-index: 1;
+  height: 5px;
+  transform-origin: left;
+  background: linear-gradient(90deg, #ffff1b 50%, #d3d3d3 50%);
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.4));
+}
+
+.ef-ad__separator::after {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  left: 34px;
+  border-top: 8px solid #ffff1b;
+  border-inline: 8px solid transparent;
+}
+
+/* 白色斜纹正文区 + 右下三色注册条 */
+.ef-ad__content {
+  position: relative;
+  background-color: #ffffff;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 2px,
+    rgb(204 204 204 / 0.14) 2px,
+    rgb(204 204 204 / 0.14) 3px
+  );
+  padding: 13px 15px 14px;
+}
+
+/* 状态切换时的丝滑容器高度过渡层（配合底边锚定，消除瞬变跳动） */
+.ef-ad__sizer {
+  transition: height 280ms cubic-bezier(0.2, 0, 0.1, 1);
+  overflow: hidden;
+}
+
+.ef-ad__registration {
+  position: absolute;
+  bottom: 0;
+  right: 14px;
+  width: 164px;
+  height: 4px;
+  transform-origin: right;
+  background: linear-gradient(
+    90deg,
+    #00ffa2 42.5%,
+    #ffff21 42.5%,
+    #ffff21 79.2%,
+    #ff00f0 79.2%
+  );
+}
+
+/* 底部灰饰条（实心块 + 镂空框 + 细斜纹） */
+.ef-ad__footer {
+  display: flex;
+  align-items: center;
+  height: 13px;
+  margin-right: 28px;
+  padding-inline: 12px;
+  transform-origin: left;
+  background: #ababab;
+}
+
+.ef-ad__footer-sq {
+  width: 7px;
+  height: 7px;
+  background: #7f7f7f;
+}
+
+.ef-ad__footer-outline {
+  width: 7px;
+  height: 7px;
+  margin-left: 2px;
+  border: 1px solid #7f7f7f;
+  mask-image: linear-gradient(#fff 2px, transparent 2px, transparent 5px, #fff 5px);
+  -webkit-mask-image: linear-gradient(#fff 2px, transparent 2px, transparent 5px, #fff 5px);
+}
+
+.ef-ad__footer-hatch {
+  width: 38px;
+  height: 7px;
+  margin-left: 4px;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 1px,
+    #7f7f7f 1px,
+    #7f7f7f 2px
+  );
+}
+
+.ef-ad-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* 入场：从左向右矩形生长并裁剪内容，全程零缩放 */
+.ef-ad[data-open] {
+  animation: ef-ad-grow-in 240ms ease-out both;
+}
+.ef-ad[data-open] .ef-ad__top-strip {
+  animation: ef-ad-grow-in 180ms ease-out both;
+}
+.ef-ad[data-open] .ef-ad__footer {
+  animation: ef-ad-grow-in 180ms ease-out 40ms both;
+}
+.ef-ad[data-open] .ef-ad__icon {
+  animation: ef-ad-icon-in 200ms ease-out 80ms both;
+}
+.ef-ad[data-open] .ef-ad__separator {
+  animation: ef-ad-sep-in 200ms ease-out 110ms both;
+}
+.ef-ad[data-open] .ef-ad__registration {
+  animation: ef-ad-grow-in 180ms ease-out 130ms both;
+}
+.ef-ad[data-open] .ef-ad__close-motion {
+  animation: ef-ad-grow-in 160ms ease-out 150ms both;
+}
+
+/* 退场：从右向左收缩并裁剪内容，全程零缩放（总计 ~280ms） */
+.ef-ad[data-ending] {
+  animation: ef-ad-shrink-out 190ms ease-in 90ms both;
+}
+.ef-ad[data-ending] .ef-ad__close-motion {
+  animation: ef-ad-shrink-out 110ms ease-in both;
+}
+.ef-ad[data-ending] .ef-ad__registration {
+  animation: ef-ad-shrink-out 110ms ease-in both;
+}
+.ef-ad[data-ending] .ef-ad__separator {
+  animation: ef-ad-sep-out 120ms ease-in 35ms both;
+}
+.ef-ad[data-ending] .ef-ad__icon {
+  animation: ef-ad-icon-out 120ms ease-in 35ms both;
+}
+.ef-ad[data-ending] .ef-ad__footer {
+  animation: ef-ad-shrink-out 120ms ease-in 65ms both;
+}
+.ef-ad[data-ending] .ef-ad__top-strip {
+  animation: ef-ad-shrink-out 120ms ease-in 75ms both;
+}
+
+/* ==========================================================================
+ * 4. MANUAL MANAGEMENT PANEL: Website Industrial Editorial Light Theme
+ * ========================================================================== */
+
+.ed-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--ef-surface);
+}
+
+/* 页头：官网标准分节标题（滑块从左滑入 → 箭头 -45° 转正 → 文字淡入） */
+.ed-header {
+  position: relative;
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid var(--ef-line);
+  background: var(--ef-surface);
+  overflow: hidden;
+}
+
+.ed-header-dots {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 140px;
+  pointer-events: none;
+  background-image: radial-gradient(circle, rgb(25 25 25 / 0.08) 1px, transparent 1.5px);
+  background-size: 12px 12px;
+  mask-image: linear-gradient(to left, black, transparent);
+  -webkit-mask-image: linear-gradient(to left, black, transparent);
+}
+
+.ed-section-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ed-slider-clip {
+  position: relative;
+  width: 56px;
+  height: 22px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ed-slider-block {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 6px;
+  background: var(--ef-line);
+  color: var(--ef-ink);
+  animation: ef-slide-in var(--duration-base) var(--ease-exit) both;
+}
+
+.ed-slider-arrow {
+  width: 13px;
+  height: 13px;
+  display: flex;
+  animation: ef-turn-in var(--duration-base) var(--ease-exit) 100ms both;
+}
+
+.ed-title-en {
+  font-family: var(--font-latin);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ef-ink);
+  animation: ef-fade-in var(--duration-base) var(--ease-exit) 160ms both;
+}
+
+.ed-title-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 6px;
+  animation: ef-fade-in var(--duration-base) var(--ease-exit) 220ms both;
+}
+
+.ed-title-zh {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ef-ink);
+}
+
+/* 三页签轨道：同一块墨色底 200ms 滑动切换（endfield-ui useIndicator 模式） */
+.ed-tabs-bar {
+  padding: 10px 22px 0;
+  background: var(--ef-surface);
+  border-bottom: 1px solid var(--ef-line);
+}
+
+.ed-seg {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 2px;
+  background: var(--ef-surface-sunken);
+  border-bottom: 2px solid var(--ef-line-strong);
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+.ed-seg.is-tabs {
+  margin-bottom: -1px;
+  border-bottom-color: var(--ef-ink);
+}
+
+.ed-seg-indicator {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  background: var(--ef-surface-inverse);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform var(--duration-fast) var(--ease-standard),
+              width var(--duration-fast) var(--ease-standard);
+}
+
+.ed-seg-indicator.no-anim {
+  transition: none;
+}
+
+.ed-seg-btn {
+  position: relative;
+  z-index: 1;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ef-ink-secondary);
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-standard),
+              background-color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .ed-seg-btn:hover:not([aria-selected="true"]) {
+    color: var(--ef-ink);
+    background: rgb(25 25 25 / 0.05);
+  }
+}
+
+.ed-seg-btn[aria-selected="true"] {
+  color: var(--ef-ink-inverse);
+}
+
+/* 页签内容区：切换时 200ms 原地淡入 */
+.ed-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px 20px;
+}
+
+.ed-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: ef-fade-in var(--duration-fast) var(--ease-standard) both;
+}
+
+/* 凹陷输入框 + 聚焦墨线从左擦出 300ms / 失焦缩回 200ms */
+.ed-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ed-field-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ef-ink);
+}
+
+.ed-field-hint {
+  font-family: var(--font-tech);
+  font-size: 11px;
+  color: var(--ef-ink-tertiary);
+}
+
+.ed-input-wrap {
+  position: relative;
+  background: var(--ef-surface-sunken);
+  border-bottom: 2px solid var(--ef-line-strong);
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .ed-input-wrap:hover:not(:focus-within) {
+    border-bottom-color: var(--ef-ink-secondary);
+  }
+}
+
+.ed-input-wrap::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  background: var(--ef-ink);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--duration-fast) var(--ease-standard);
+  pointer-events: none;
+}
+
+.ed-input-wrap:focus-within::before {
+  transform: scaleX(1);
+  transition: transform var(--duration-base) var(--ease-exit);
+}
+
+.ed-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ef-ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  outline: none;
+  user-select: text;
+}
+
+.ed-input::placeholder {
+  color: var(--ef-ink-tertiary);
+  font-family: var(--font-sans);
+}
+
+.ed-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* 步进器 Stepper：- / 等宽数字 / + 三段紧贴 */
+.ed-stepper {
+  display: inline-flex;
+  align-items: stretch;
+  height: 34px;
+  width: 100%;
+}
+
+.ed-stepper-btn {
+  width: 34px;
+  border: 0;
+  background: var(--ef-button);
+  color: var(--ef-on-button);
+  font-family: var(--font-tech);
+  font-size: 16px;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .ed-stepper-btn:hover:not(:disabled) {
+    background: var(--ef-button-hover);
+  }
+}
+
+.ed-stepper-btn:active:not(:disabled) {
+  background: var(--ef-button-pressed);
+}
+
+.ed-stepper-btn:disabled {
+  background: var(--ef-disabled);
+  color: var(--ef-on-disabled);
+  cursor: not-allowed;
+}
+
+.ed-stepper-val {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ef-surface-sunken);
+  font-family: var(--font-tech);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ef-ink);
+}
+
+/* 胶囊开关 Switch：关=灰轨浅钮，开=墨轨黄钮 */
+.ed-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--ef-surface-raised);
+  cursor: pointer;
+}
+
+.ed-switch-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ef-ink);
+}
+
+.ed-switch-sub {
+  font-size: 11px;
+  color: var(--ef-ink-secondary);
+  margin-top: 2px;
+}
+
+.ed-switch {
+  position: relative;
+  width: 48px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.ed-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.ed-switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--ef-line-strong);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.ed-switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--ef-surface-raised);
+  transition: transform var(--duration-fast) var(--ease-standard),
+              background-color var(--duration-fast) var(--ease-standard);
+}
+
+.ed-switch input:checked + .ed-switch-track {
+  background: var(--ef-surface-inverse);
+}
+
+.ed-switch input:checked + .ed-switch-track .ed-switch-thumb {
+  transform: translateX(22px);
+  background: var(--ef-action);
+}
+
+.ed-switch input:focus-visible + .ed-switch-track {
+  outline: 2px solid var(--ef-ink);
+  outline-offset: 2px;
+}
+
+/* 统计块：不用卡片，左缘 3px 墨色竖线 */
+.ed-stat {
+  border-left: 3px solid var(--ef-ink);
+  padding-left: 12px;
+}
+
+.ed-stat-label {
+  font-family: var(--font-tech);
+  font-size: 11px;
+  color: var(--ef-ink-secondary);
+}
+
+.ed-stat-val {
+  margin-top: 2px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ef-ink);
+}
+
+/* 日志终端块 */
+.ed-log-box {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  background: var(--ef-surface-inverse);
+  color: #e6e6e6;
+  padding: 10px 12px;
+  height: 270px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+}
+
+.ed-path-line {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ef-ink-secondary);
+  word-break: break-all;
+  user-select: text;
+}
+
+.ed-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.ed-save-msg {
+  font-size: 12px;
+  color: var(--ef-ink-secondary);
+}
+
+.ed-save-msg.ok { color: var(--ef-success); font-weight: 600; }
+.ed-save-msg.err { color: var(--ef-danger); font-weight: 600; }
+
+/* 一键官方登录区块 & 多角色选择器 & 折叠手动区 */
+.ed-login-box {
+  padding: 12px 14px;
+  background: var(--ef-surface-raised);
+  border-left: 4px solid var(--ef-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ed-login-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ed-login-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ef-ink);
+}
+
+.ed-login-desc {
+  font-size: 12px;
+  color: var(--ef-ink-secondary);
+  line-height: 1.45;
+}
+
+.ed-login-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ed-role-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.ed-role-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-left: 3px solid var(--ef-ink);
+  background: var(--ef-surface);
+  color: var(--ef-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard),
+              border-color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .ed-role-item:hover {
+    background: var(--ef-surface-muted);
+    border-left-color: var(--ef-action);
+  }
+}
+
+.ed-role-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ef-ink);
+}
+
+.ed-role-sub {
+  font-family: var(--font-tech);
+  font-size: 11px;
+  color: var(--ef-ink-secondary);
+  margin-top: 2px;
+}
+
+.ed-role-pick {
+  font-family: var(--font-tech);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  background: var(--ef-surface-inverse);
+  color: var(--ef-action);
+}
+
+.ed-manual-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ef-ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 4px 0;
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .ed-manual-toggle:hover {
+    color: var(--ef-ink);
+  }
+}
+
+.ed-manual-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--ef-surface-raised);
+  border-top: 1px solid var(--ef-line);
+  animation: ef-fade-in var(--duration-fast) var(--ease-standard) both;
+}
+
+.ed-enc-note {
+  font-family: var(--font-tech);
+  font-size: 11px;
+  color: var(--ef-ink-tertiary);
+}
+
+/* ==========================================================================
+ * 5. REDUCED MOTION & ACCESSIBILITY
+ * ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}
