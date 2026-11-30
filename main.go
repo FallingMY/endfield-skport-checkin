@@ -295,7 +295,7 @@ func (s *AppService) GetBootstrap() BootstrapState {
 
 	appVer := strings.TrimSpace(mygo.App.Version())
 	if appVer == "" {
-		appVer = "0.1.0"
+		appVer = "0.1.1"
 	}
 
 	out := BootstrapState{
