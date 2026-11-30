@@ -51,6 +51,7 @@ func (b mygoSecretBackend) Set(key string, value []byte) error {
 type BootstrapState struct {
 	ViewMode            string               `json:"viewMode"`   // "toast" | "panel"
 	InitialTab          string               `json:"initialTab"` // "status" | "config" | "logs"
+	AppVersion          string               `json:"appVersion"`
 	RunMode             string               `json:"runMode"`    // "real" | "mock" | "dry-run"
 	MockScenario        string               `json:"mockScenario,omitempty"`
 	Autostart           bool                 `json:"autostart"`
@@ -86,6 +87,14 @@ type SaveConfigInput struct {
 	GameID              string `json:"gameId"`
 	Server              string `json:"server"`
 	RoleNickname        string `json:"roleNickname"`
+	AutoCheckinDelaySec int    `json:"autoCheckinDelaySec"`
+	SignedNotifyMode    string `json:"signedNotifyMode"`
+	Language            string `json:"language"`
+	OpenAtLogin         bool   `json:"openAtLogin"`
+}
+
+// SavePreferencesInput carries non-credential user preferences saved immediately on change.
+type SavePreferencesInput struct {
 	AutoCheckinDelaySec int    `json:"autoCheckinDelaySec"`
 	SignedNotifyMode    string `json:"signedNotifyMode"`
 	Language            string `json:"language"`
@@ -181,6 +190,50 @@ func (s *AppService) SetLanguage(lang string) (BootstrapState, error) {
 	return s.GetBootstrap(), nil
 }
 
+// SavePreferences immediately persists non-credential preferences (delay,
+// already-signed notify mode, language, open-at-login) without re-validating credentials.
+func (s *AppService) SavePreferences(in SavePreferencesInput) (BootstrapState, error) {
+	cfg, err := s.store.Load()
+	if err != nil {
+		cfg = config.DefaultConfig()
+	}
+	if in.AutoCheckinDelaySec >= 3 && in.AutoCheckinDelaySec <= 60 {
+		cfg.AutoCheckinDelaySec = in.AutoCheckinDelaySec
+	}
+	switch in.SignedNotifyMode {
+	case "popup", "native", "silent":
+		cfg.SignedNotifyMode = in.SignedNotifyMode
+	}
+	if strings.TrimSpace(in.Language) != "" {
+		cfg.Language = config.NormalizeLanguage(in.Language)
+	}
+	if err := s.store.Save(cfg); err != nil {
+		slog.Error("failed to save preferences", "err", err)
+		return BootstrapState{}, err
+	}
+	if in.OpenAtLogin != mygo.App.OpenAtLogin() {
+		if err := mygo.App.SetOpenAtLogin(in.OpenAtLogin); err != nil {
+			slog.Warn("SetOpenAtLogin failed", "open_at_login", in.OpenAtLogin, "err", err)
+		}
+	}
+	slog.Info("preferences auto-saved",
+		"delay_sec", cfg.AutoCheckinDelaySec,
+		"signed_notify_mode", cfg.SignedNotifyMode,
+		"language", cfg.Language,
+		"open_at_login", in.OpenAtLogin,
+	)
+	return s.GetBootstrap(), nil
+}
+
+// OpenExternalURL opens an https:// URL in the user's default browser.
+func (s *AppService) OpenExternalURL(rawURL string) error {
+	u := strings.TrimSpace(rawURL)
+	if !strings.HasPrefix(u, "https://") {
+		return errors.New("only https:// links are allowed")
+	}
+	return mygo.Shell.OpenExternal(u)
+}
+
 // GetBootstrap returns the current synchronized application state.
 func (s *AppService) GetBootstrap() BootstrapState {
 	cfg, err := s.store.Load()
@@ -240,9 +293,15 @@ func (s *AppService) GetBootstrap() BootstrapState {
 		encMode = tr(resolvedLang, "本地密钥 + AES-256-GCM", "Local Vault Key + AES-256-GCM")
 	}
 
+	appVer := strings.TrimSpace(mygo.App.Version())
+	if appVer == "" {
+		appVer = "0.1.0"
+	}
+
 	out := BootstrapState{
 		ViewMode:            s.viewMode,
 		InitialTab:          tab,
+		AppVersion:          appVer,
 		RunMode:             s.runMode,
 		MockScenario:        s.mockScenario,
 		Autostart:           s.autostart,

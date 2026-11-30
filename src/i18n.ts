@@ -124,7 +124,7 @@ export interface Messages {
   placeholderGameId: string;
   fieldServer: string;
   btnFetchRoles: string;
-  btnSaveConfig: string;
+  btnSaveManualCreds: string;
 
   // Config feedback messages
   msgOpeningLogin: string;
@@ -140,14 +140,19 @@ export interface Messages {
   msgMultiRolesFound: (count: number) => string;
   msgSavingConfig: string;
   msgSavedFallback: string;
-  msgLanguageUpdated: string;
+  msgPrefSaved: string;
 
-  // Panel — Logs tab
-  logsHeader: string;
+  // Panel — About & collapsible logs tab
+  aboutTagline: string;
+  aboutGithub: string;
+  aboutIssues: string;
+  aboutReleases: string;
+  aboutLicense: string;
+  aboutDisclaimer: string;
+  aboutLogsToggle: string;
   logsRefresh: string;
   logsEmpty: string;
   logsPathLabel: string;
-  logsCachePathLabel: string;
 }
 
 const zhHans: Messages = {
@@ -169,7 +174,7 @@ const zhHans: Messages = {
 
   tabStatus: "今日签到",
   tabConfig: "凭据设置",
-  tabLogs: "诊断日志",
+  tabLogs: "关于",
 
   authChecking: "校验中",
   authValid: "令牌有效",
@@ -264,8 +269,8 @@ const zhHans: Messages = {
   fieldGameId: "角色 ID",
   placeholderGameId: "纯数字 Game ID",
   fieldServer: "服务器",
-  btnFetchRoles: "通过凭据自动查角色",
-  btnSaveConfig: "保存配置",
+  btnFetchRoles: "自动查角色",
+  btnSaveManualCreds: "保存并校验凭据",
 
   msgOpeningLogin: "正在打开官方登录窗口...",
   msgOpenLoginFailed: "无法打开登录窗口：",
@@ -279,14 +284,19 @@ const zhHans: Messages = {
   msgRoleAutoFilled: (name, server) => `已自动填入：${name} (${server})`,
   msgMultiRolesFound: (count) => `发现 ${count} 个角色，请在上方点击选择`,
   msgSavingConfig: "加密保存并校验中...",
-  msgSavedFallback: "配置已加密保存",
-  msgLanguageUpdated: "语言已切换",
+  msgSavedFallback: "凭据已加密保存",
+  msgPrefSaved: "设置已自动保存",
 
-  logsHeader: "// 最近 60 条运行日志（凭据已脱敏）",
+  aboutTagline: "《明日方舟：终末地》SKPORT 每日签到轻量桌面工具 — 用完即退，零后台驻留。",
+  aboutGithub: "GitHub 仓库",
+  aboutIssues: "反馈问题",
+  aboutReleases: "查看版本",
+  aboutLicense: "MIT License · 本地 AES-256-GCM 加密",
+  aboutDisclaimer: "本工具为玩家自制开源项目，与鹰角网络（Hypergryph / GRYPHLINE）及 SKPORT 无官方关联。凭据仅加密存储于本机，绝不上传第三方服务器。",
+  aboutLogsToggle: "诊断日志（最近 60 条 · 凭据已脱敏）",
   logsRefresh: "刷新",
   logsEmpty: "暂无日志记录",
   logsPathLabel: "日志路径：",
-  logsCachePathLabel: "图标缓存：",
 };
 
 const enUS: Messages = {
@@ -308,7 +318,7 @@ const enUS: Messages = {
 
   tabStatus: "Check-In",
   tabConfig: "Settings",
-  tabLogs: "Logs",
+  tabLogs: "About",
 
   authChecking: "Checking",
   authValid: "Valid",
@@ -403,8 +413,8 @@ const enUS: Messages = {
   fieldGameId: "Game Role ID",
   placeholderGameId: "Numeric Game ID",
   fieldServer: "Server",
-  btnFetchRoles: "Auto-Detect Character",
-  btnSaveConfig: "Save Settings",
+  btnFetchRoles: "Auto-Detect Role",
+  btnSaveManualCreds: "Save & Verify Credentials",
 
   msgOpeningLogin: "Opening official SKPORT login window...",
   msgOpenLoginFailed: "Unable to open login window: ",
@@ -418,14 +428,19 @@ const enUS: Messages = {
   msgRoleAutoFilled: (name, server) => `Auto-filled: ${name} (${server})`,
   msgMultiRolesFound: (count) => `Found ${count} characters — select one above`,
   msgSavingConfig: "Encrypting & verifying...",
-  msgSavedFallback: "Settings saved (encrypted)",
-  msgLanguageUpdated: "Language updated",
+  msgSavedFallback: "Credentials saved (encrypted)",
+  msgPrefSaved: "Preferences saved automatically",
 
-  logsHeader: "// RECENT 60 LOG LINES (SECRETS MASKED)",
+  aboutTagline: "Lightweight, zero-background desktop utility for Arknights: Endfield SKPORT daily check-in.",
+  aboutGithub: "GitHub Repo",
+  aboutIssues: "Report Issue",
+  aboutReleases: "Releases",
+  aboutLicense: "MIT License · Local AES-256-GCM Encryption",
+  aboutDisclaimer: "Unofficial community open-source tool, not affiliated with Hypergryph, GRYPHLINE, or SKPORT. Credentials are encrypted locally and never uploaded to third-party servers.",
+  aboutLogsToggle: "Diagnostic Logs (Recent 60 · Secrets Masked)",
   logsRefresh: "Refresh",
   logsEmpty: "No log entries yet",
   logsPathLabel: "Log file: ",
-  logsCachePathLabel: "Icon cache: ",
 };
 
 let currentLocale: Locale = "zh_Hans";

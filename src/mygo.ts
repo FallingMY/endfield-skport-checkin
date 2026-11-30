@@ -34,6 +34,7 @@ export interface BootstrapState {
   viewMode: string;
   /** "status" | "config" | "logs" */
   initialTab: string;
+  appVersion: string;
   /** "real" | "mock" | "dry-run" */
   runMode: string;
   mockScenario?: string;
@@ -91,6 +92,14 @@ export interface SaveConfigResult {
   bootstrap: BootstrapState;
   verified: boolean;
   message: string;
+}
+
+/** SavePreferencesInput carries non-credential user preferences saved immediately on change. */
+export interface SavePreferencesInput {
+  autoCheckinDelaySec: number;
+  signedNotifyMode: string;
+  language: string;
+  openAtLogin: boolean;
 }
 
 export interface SignInResult {
@@ -159,10 +168,17 @@ export const AppService = {
    * management panel without closing the panel. Results sync back via StateSyncEvent.
    */
   launchCheckinToast: bind<[], void>("AppService.LaunchCheckinToast", () => []),
+  /** OpenExternalURL opens an https:// URL in the user's default browser. */
+  openExternalURL: bind<[string], void>("AppService.OpenExternalURL", (rawURL: string) => [rawURL]),
   /** QuitApp logs the reason and terminates the process completely (no background). */
   quitApp: bind<[string], void>("AppService.QuitApp", (reason: string) => [reason]),
   /** SaveConfig validates and persists encrypted credentials and preferences. */
   saveConfig: bind<[SaveConfigInput], SaveConfigResult | null>("AppService.SaveConfig", (in_: SaveConfigInput) => [in_]),
+  /**
+   * SavePreferences immediately persists non-credential preferences (delay,
+   * already-signed notify mode, language, open-at-login) without re-validating credentials.
+   */
+  savePreferences: bind<[SavePreferencesInput], BootstrapState>("AppService.SavePreferences", (in_: SavePreferencesInput) => [in_]),
   /**
    * SetLanguage updates the saved language preference ("system" | "zh_Hans" | "en_US")
    * immediately and returns the refreshed BootstrapState.

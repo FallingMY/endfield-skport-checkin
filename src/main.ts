@@ -28,6 +28,7 @@ import {
   ICON_TERMINAL,
 } from "./icons";
 import { resolveClientLocale, setActiveLocale, t } from "./i18n";
+import appIconUrl from "../resources/icon.png";
 
 const root = document.getElementById("app")!;
 
@@ -568,6 +569,8 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
   let toastActive = Boolean(boot.toastActive);
   let isChecking = false;
   let manualExpanded = false;
+  let logsExpanded = initialTab === "logs";
+  let delaySaveTimer: number | undefined;
   let captureStage = "";
   let captureMessage = "";
   let capturedRoles: BindingRole[] = [];
@@ -843,6 +846,8 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
           </span>
         </label>
 
+        <div class="ed-pref-status" id="pref-msg"></div>
+
         <div>
           <button type="button" class="ed-manual-toggle" id="btn-manual-toggle" aria-expanded="${manualExpanded}">
             <span>${manualExpanded ? "▾" : "▸"}</span>
@@ -887,52 +892,66 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
               </div>
             </div>
 
-            <div>
-              <button type="button" class="ef-btn ef-btn-light" id="btn-fetch-roles" style="height:28px;font-size:12px;">${esc(m.btnFetchRoles)}</button>
+            <div class="ed-manual-actions">
+              <button type="button" class="ef-btn ef-btn-light" id="btn-fetch-roles" style="height:30px;font-size:12px;">${esc(m.btnFetchRoles)}</button>
+              <button class="ef-btn ef-btn-control" type="submit" style="height:30px;font-size:12px;">${esc(m.btnSaveManualCreds)}</button>
             </div>
+            <div class="ed-save-msg" id="save-msg"></div>
           </div>
-        </div>
-
-        <div class="ed-action-bar">
-          <span class="ed-save-msg" id="save-msg"></span>
-          <button class="ef-btn ef-btn-control" type="submit">${esc(m.btnSaveConfig)}</button>
         </div>
       </form>`;
 
     const segLang = document.getElementById("seg-lang")!;
     const segServer = document.getElementById("seg-server");
     const segNotify = document.getElementById("seg-notify")!;
+    const prefMsgEl = document.getElementById("pref-msg")!;
     requestAnimationFrame(() => {
       syncSegmentIndicator(segLang, false);
       if (segServer && manualExpanded) syncSegmentIndicator(segServer, false);
       syncSegmentIndicator(segNotify, false);
     });
 
+    const savePrefsNow = async (rerenderForLang = false) => {
+      try {
+        const nextBoot = await AppService.savePreferences({
+          autoCheckinDelaySec: delayVal,
+          signedNotifyMode: signedModeVal,
+          language: langVal,
+          openAtLogin: openAtLoginVal,
+        });
+        boot = nextBoot;
+        langVal = boot.language || langVal;
+        signedModeVal = boot.signedNotifyMode || signedModeVal;
+        delayVal = boot.autoCheckinDelaySec || delayVal;
+        openAtLoginVal = boot.openAtLogin;
+        if (rerenderForLang) {
+          setActiveLocale(resolveClientLocale(boot.resolvedLanguage, boot.language));
+          renderPanelShellChrome();
+          renderConfigPane();
+          const msgAfter = document.getElementById("pref-msg");
+          if (msgAfter) {
+            msgAfter.className = "ed-pref-status ed-save-msg ok";
+            msgAfter.textContent = t().msgPrefSaved;
+          }
+          return;
+        }
+        prefMsgEl.className = "ed-pref-status ed-save-msg ok";
+        prefMsgEl.textContent = t().msgPrefSaved;
+      } catch (err) {
+        const target = document.getElementById("pref-msg") || prefMsgEl;
+        target.className = "ed-pref-status ed-save-msg err";
+        target.textContent = String(err);
+      }
+    };
+
     segLang.querySelectorAll<HTMLButtonElement>(".ed-seg-btn").forEach((btn) => {
-      btn.addEventListener("click", async () => {
+      btn.addEventListener("click", () => {
         const nextLang = btn.dataset.val || "system";
         if (nextLang === langVal) return;
         langVal = nextLang;
         segLang.querySelectorAll(".ed-seg-btn").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
         syncSegmentIndicator(segLang, true);
-        try {
-          boot = await AppService.setLanguage(nextLang);
-          setActiveLocale(resolveClientLocale(boot.resolvedLanguage, boot.language));
-          langVal = boot.language || nextLang;
-          renderPanelShellChrome();
-          renderConfigPane();
-          const msgAfter = document.getElementById("save-msg");
-          if (msgAfter) {
-            msgAfter.className = "ed-save-msg ok";
-            msgAfter.textContent = t().msgLanguageUpdated;
-          }
-        } catch (err) {
-          const msgAfter = document.getElementById("save-msg");
-          if (msgAfter) {
-            msgAfter.className = "ed-save-msg err";
-            msgAfter.textContent = String(err);
-          }
-        }
+        void savePrefsNow(true);
       });
     });
 
@@ -1053,10 +1072,19 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
 
     segNotify.querySelectorAll<HTMLButtonElement>(".ed-seg-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        signedModeVal = btn.dataset.val || "popup";
+        const nextMode = btn.dataset.val || "popup";
+        if (nextMode === signedModeVal) return;
+        signedModeVal = nextMode;
         segNotify.querySelectorAll(".ed-seg-btn").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
         syncSegmentIndicator(segNotify, true);
+        void savePrefsNow(false);
       });
+    });
+
+    const autostartInput = document.getElementById("in-autostart") as HTMLInputElement;
+    autostartInput.addEventListener("change", () => {
+      openAtLoginVal = autostartInput.checked;
+      void savePrefsNow(false);
     });
 
     const stepValEl = document.getElementById("step-val")!;
@@ -1067,12 +1095,26 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
       btnMinus.disabled = delayVal <= 3;
       btnPlus.disabled = delayVal >= 60;
     };
+    const scheduleDelaySave = () => {
+      if (delaySaveTimer) clearTimeout(delaySaveTimer);
+      delaySaveTimer = window.setTimeout(() => {
+        void savePrefsNow(false);
+      }, 240);
+    };
     updateStepper();
     btnMinus.addEventListener("click", () => {
-      if (delayVal > 3) { delayVal--; updateStepper(); }
+      if (delayVal > 3) {
+        delayVal--;
+        updateStepper();
+        scheduleDelaySave();
+      }
     });
     btnPlus.addEventListener("click", () => {
-      if (delayVal < 60) { delayVal++; updateStepper(); }
+      if (delayVal < 60) {
+        delayVal++;
+        updateStepper();
+        scheduleDelaySave();
+      }
     });
 
     document.getElementById("cfg-form")?.addEventListener("submit", async (e) => {
@@ -1080,7 +1122,6 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
       const saveMsg = document.getElementById("save-msg")!;
       saveMsg.className = "ed-save-msg";
       saveMsg.textContent = t().msgSavingConfig;
-      openAtLoginVal = (document.getElementById("in-autostart") as HTMLInputElement).checked;
       const credEl = document.getElementById("in-cred") as HTMLInputElement | null;
       const tokenEl = document.getElementById("in-token") as HTMLInputElement | null;
       const gameEl = document.getElementById("in-gameid") as HTMLInputElement | null;
@@ -1119,22 +1160,68 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
     });
   };
 
-  const renderLogsPane = async () => {
+  const renderAboutPane = async () => {
     const m = t();
-    const logs = await AppService.getRecentLogs(60);
+    const ver = boot.appVersion || "0.1.0";
+    let logsSectionHtml = "";
+    if (logsExpanded) {
+      const logs = await AppService.getRecentLogs(60);
+      logsSectionHtml = `
+        <div class="ed-logs-collapse-body">
+          <div class="ef-micro-row">
+            <span>// ${esc(m.logsPathLabel)}${esc(boot.logPath)}</span>
+            <button type="button" class="ef-btn ef-btn-light" id="btn-refresh-log" style="height:26px;min-width:60px;padding:0 10px;font-size:12px;">${esc(m.logsRefresh)}</button>
+          </div>
+          <pre class="ed-log-box" id="log-box">${esc((logs || []).join("\n") || m.logsEmpty)}</pre>
+        </div>`;
+    }
+
     bodyEl.innerHTML = `
       <section class="ed-pane">
-        <div class="ef-micro-row">
-          <span>${esc(m.logsHeader)}</span>
-          <button class="ef-btn ef-btn-light" id="btn-refresh-log" style="height:26px;min-width:60px;padding:0 10px;font-size:12px;">${esc(m.logsRefresh)}</button>
+        <div class="ed-about-card">
+          <div class="ed-about-hero">
+            <img class="ed-about-icon" src="${esc(appIconUrl)}" alt="Endfield SKPORT Check-In" />
+            <div class="ed-about-meta">
+              <div class="ed-about-title-row">
+                <span class="ed-about-name">Endfield SKPORT Check-In</span>
+                <span class="ed-about-ver">v${esc(ver)}</span>
+              </div>
+              <div class="ed-about-license">${esc(m.aboutLicense)}</div>
+            </div>
+          </div>
+          <div class="ed-about-tagline">${esc(m.aboutTagline)}</div>
+          <div class="ed-about-links">
+            <button type="button" class="ef-btn ef-btn-light" data-ext-url="https://github.com/FallingMY/endfield-skport-checkin" style="height:28px;font-size:12px;">${esc(m.aboutGithub)}</button>
+            <button type="button" class="ef-btn ef-btn-light" data-ext-url="https://github.com/FallingMY/endfield-skport-checkin/releases" style="height:28px;font-size:12px;">${esc(m.aboutReleases)}</button>
+            <button type="button" class="ef-btn ef-btn-light" data-ext-url="https://github.com/FallingMY/endfield-skport-checkin/issues" style="height:28px;font-size:12px;">${esc(m.aboutIssues)}</button>
+          </div>
+          <div class="ed-about-disclaimer">${esc(m.aboutDisclaimer)}</div>
         </div>
-        <pre class="ed-log-box" id="log-box">${esc((logs || []).join("\n") || m.logsEmpty)}</pre>
-        <div class="ed-path-line">${esc(m.logsPathLabel)}${esc(boot.logPath)}</div>
-        ${boot.cachePath ? `<div class="ed-path-line">${esc(m.logsCachePathLabel)}${esc(boot.cachePath)}</div>` : ""}
+
+        <div>
+          <button type="button" class="ed-manual-toggle" id="btn-logs-toggle" aria-expanded="${logsExpanded}">
+            <span>${logsExpanded ? "▾" : "▸"}</span>
+            <span>${esc(m.aboutLogsToggle)}</span>
+          </button>
+          ${logsSectionHtml}
+        </div>
       </section>`;
-    const logBox = document.getElementById("log-box")!;
-    logBox.scrollTop = logBox.scrollHeight;
-    document.getElementById("btn-refresh-log")?.addEventListener("click", () => void renderLogsPane());
+
+    bodyEl.querySelectorAll<HTMLButtonElement>("[data-ext-url]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const u = btn.dataset.extUrl;
+        if (u) void AppService.openExternalURL(u);
+      });
+    });
+
+    document.getElementById("btn-logs-toggle")?.addEventListener("click", () => {
+      logsExpanded = !logsExpanded;
+      void renderAboutPane();
+    });
+
+    const logBox = document.getElementById("log-box");
+    if (logBox) logBox.scrollTop = logBox.scrollHeight;
+    document.getElementById("btn-refresh-log")?.addEventListener("click", () => void renderAboutPane());
   };
 
   const switchTab = async (next: PanelTab, animate: boolean) => {
@@ -1145,7 +1232,7 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
     syncSegmentIndicator(mainTabs, animate);
     if (next === "status") renderStatusPane();
     else if (next === "config") renderConfigPane();
-    else await renderLogsPane();
+    else await renderAboutPane();
   };
 
   mainTabs.querySelectorAll<HTMLButtonElement>(".ed-seg-btn").forEach((btn) => {
@@ -1190,6 +1277,7 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
     toastActive = Boolean(payload.toastActive);
 
     if (payload.switchTab && (payload.switchTab === "status" || payload.switchTab === "config" || payload.switchTab === "logs")) {
+      if (payload.switchTab === "logs") logsExpanded = true;
       void switchTab(payload.switchTab, true);
       return;
     }

@@ -1594,10 +1594,114 @@ body.panel-mode {
   animation: ef-fade-in var(--duration-fast) var(--ease-standard) both;
 }
 
+.ed-manual-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.ed-pref-status {
+  min-height: 16px;
+  font-size: 12px;
+  color: var(--ef-ink-secondary);
+}
+
 .ed-enc-note {
   font-family: var(--font-tech);
   font-size: 11px;
   color: var(--ef-ink-tertiary);
+}
+
+/* About tab card */
+.ed-about-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--ef-surface-raised);
+  border: 1px solid var(--ef-line);
+  border-left: 3px solid var(--ef-ink);
+}
+
+.ed-about-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ed-about-icon {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.ed-about-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ed-about-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ed-about-name {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ef-ink);
+  letter-spacing: 0.01em;
+}
+
+.ed-about-ver {
+  font-family: var(--font-tech);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  background: var(--ef-surface-inverse);
+  color: var(--ef-action);
+  border-radius: 2px;
+}
+
+.ed-about-license {
+  font-family: var(--font-tech);
+  font-size: 11px;
+  color: var(--ef-ink-secondary);
+}
+
+.ed-about-tagline {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ef-ink-secondary);
+}
+
+.ed-about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ed-about-disclaimer {
+  padding-top: 8px;
+  border-top: 1px solid var(--ef-line);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--ef-ink-tertiary);
+}
+
+.ed-logs-collapse-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  animation: ef-fade-in var(--duration-fast) var(--ease-standard) both;
 }
 
 /* ==========================================================================
