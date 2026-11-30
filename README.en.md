@@ -67,6 +67,10 @@ npm run build:win    # Cross-compile Windows amd64 without CGO
 - [`.github/workflows/ci.yml`](./.github/workflows/ci.yml): Runs TypeScript checks, Vite production build, `go test -v ./...`, and Windows `CGO_ENABLED=0` cross-compilation on every push and PR.
 - [`.github/workflows/release.yml`](./.github/workflows/release.yml): Triggered by pushing a `v*` tag (e.g., `v0.1.0`) or via `workflow_dispatch`; builds macOS (`arm64` & `amd64` `.dmg`) and Windows (`amd64` NSIS installer & `.exe`) and publishes them to a draft GitHub Release.
 
+## Acknowledgements
+
+- Special thanks to **[endfield-ui](https://github.com/icaruszezen/endfield-ui)** by [@icaruszezen](https://github.com/icaruszezen) — the industrial visual language, color tokens, zero-scale horizontal dialog shell, and completion banner motion in this app were inspired by its *Arknights: Endfield* design system documentation and components.
+
 ## Disclaimer & License
 
 Unofficial community utility; not affiliated with Hypergryph, GRYPHLINE, or SKPORT. Licensed under the [MIT License](./LICENSE).

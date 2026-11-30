@@ -100,6 +100,10 @@ npm run build:win
 | 状态缓存（5 分钟 TTL） | `~/Library/Caches/endfield-skport-checkin/status_cache.json` | `%LOCALAPPDATA%\endfield-skport-checkin\status_cache.json` |
 | 运行日志（凭据已脱敏） | `~/Library/Logs/endfield-skport-checkin/endfield-checkin.log` | `%LOCALAPPDATA%\endfield-skport-checkin\logs\endfield-checkin.log` |
 
+## 致谢
+
+- 特别感谢开源项目 **[endfield-ui](https://github.com/icaruszezen/endfield-ui)**（by [@icaruszezen](https://github.com/icaruszezen)）：本应用的工业风视觉规范、色彩体系、无缩放水平展开弹窗与完成横幅动效均受其《明日方舟：终末地》设计系统文档与组件体系启发。
+
 ## 声明与协议
 
 本项目为玩家自制开源辅助工具，与鹰角网络（Hypergryph / GRYPHLINE）及 SKPORT 无官方关联。以 [MIT License](./LICENSE) 开源。
