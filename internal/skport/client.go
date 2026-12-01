@@ -13,7 +13,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -177,7 +176,25 @@ func (c *Client) httpClient() *http.Client {
 	if c.HTTPClient != nil {
 		return c.HTTPClient
 	}
-	return &http.Client{Timeout: defaultRequestTimeout}
+	return defaultSystemProxyClient
+}
+
+var defaultSystemProxyClient = newSystemProxyHTTPClient()
+
+func newSystemProxyHTTPClient() *http.Client {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.Proxy = ResolveProxy
+	return &http.Client{
+		Timeout:   defaultRequestTimeout,
+		Transport: tr,
+	}
+}
+
+func describeProxy(req *http.Request) string {
+	if u, err := ResolveProxy(req); err == nil && u != nil {
+		return u.Redacted()
+	}
+	return "direct"
 }
 
 type apiPayload struct {
@@ -205,9 +222,19 @@ func (p *apiPayload) formatError(prefix string) string {
 		parts = append(parts, fmt.Sprintf("message=%s", p.Message))
 	}
 	if p.Raw != "" {
-		parts = append(parts, fmt.Sprintf("raw=%s", p.Raw))
+		parts = append(parts, fmt.Sprintf("raw=%s", truncate(p.Raw, 160)))
 	}
 	return strings.Join(parts, "; ")
+}
+
+func (p *apiPayload) formatFriendlyError(prefix, language string) string {
+	if p != nil && p.HTTPStatus == http.StatusNotFound && p.codeOr(0) == -1 {
+		if language == "en_US" {
+			return "SKPORT returned an HTML 404 page (usually geo-blocked on a direct connection — make sure your system proxy is running and retry)"
+		}
+		return "SKPORT 返回 404 页面（通常为未走代理直连触发地区限制，请确认系统代理已开启后重试）"
+	}
+	return p.formatError(prefix)
 }
 
 func (c *Client) requestJSON(
@@ -261,12 +288,18 @@ func (c *Client) requestJSON(
 		req.Header.Set("sk-game-role", gameRole)
 	}
 
+	proxyUsed := "custom"
+	if c.HTTPClient == nil {
+		proxyUsed = describeProxy(req)
+	}
+
 	start := time.Now()
 	resp, err := c.httpClient().Do(req)
-	if err != nil && hasProxyEnv() && !strings.HasSuffix(retryTag, "_direct") {
+	if err != nil && c.HTTPClient == nil && proxyUsed != "direct" && !strings.HasSuffix(retryTag, "_direct") {
 		slog.Warn("skport proxy request failed, retrying direct connection",
 			"method", method,
 			"path", path,
+			"proxy", proxyUsed,
 			"err", err,
 		)
 		directClient := &http.Client{
@@ -282,6 +315,7 @@ func (c *Client) requestJSON(
 			if dResp, dErr := directClient.Do(directReq); dErr == nil {
 				resp = dResp
 				err = nil
+				proxyUsed = "direct_fallback"
 				retryTag += "_direct"
 			} else {
 				err = dErr
@@ -292,6 +326,7 @@ func (c *Client) requestJSON(
 		slog.Error("skport http request failed",
 			"method", method,
 			"path", path,
+			"proxy", proxyUsed,
 			"cred", logger.MaskSecret(creds.Cred),
 			"token", logger.MaskSecret(creds.Token),
 			"game_role", gameRole,
@@ -335,6 +370,7 @@ func (c *Client) requestJSON(
 		"method", method,
 		"path", path,
 		"tag", retryTag,
+		"proxy", proxyUsed,
 		"http_status", resp.StatusCode,
 		"biz_code", out.codeOr(-999),
 		"biz_message", out.Message,
@@ -437,7 +473,7 @@ func (c *Client) CheckStatus(ctx context.Context, creds config.Credentials, lang
 		return nil, fmt.Errorf("%w: %s", ErrCredentialsExpired, p.formatError("SKPORT 凭据已过期"))
 	}
 	if p.HTTPStatus >= 400 || p.codeOr(-1) != 0 {
-		return nil, errors.New(p.formatError("SKPORT 状态查询失败"))
+		return nil, errors.New(p.formatFriendlyError("SKPORT 状态查询失败", language))
 	}
 
 	signed, rewards := parseTodayStatusFromRecord(p.Data, c.now())
@@ -504,7 +540,7 @@ func (c *Client) SignIn(ctx context.Context, creds config.Credentials, language 
 	if p.codeOr(0) == 10000 || p.codeOr(0) == 10003 {
 		return nil, fmt.Errorf("%w: %s", ErrCredentialsExpired, p.formatError("SKPORT 凭据已过期"))
 	}
-	return nil, errors.New(p.formatError("SKPORT 签到失败"))
+	return nil, errors.New(p.formatFriendlyError("SKPORT 签到失败", language))
 }
 
 // FetchBindingRoles queries GET /api/v1/game/player/binding using cred & token
@@ -526,7 +562,7 @@ func (c *Client) FetchBindingRoles(ctx context.Context, cred, token, language st
 		return nil, fmt.Errorf("%w: %s", ErrCredentialsExpired, p.formatError("SKPORT 角色列表查询鉴权失败"))
 	}
 	if p.HTTPStatus >= 400 || p.codeOr(-1) != 0 {
-		return nil, errors.New(p.formatError("SKPORT 角色列表查询失败"))
+		return nil, errors.New(p.formatFriendlyError("SKPORT 角色列表查询失败", language))
 	}
 
 	roles := parseEndfieldBindingRoles(p.Data)
@@ -604,8 +640,12 @@ func (c *Client) postSimpleJSON(ctx context.Context, fullURL string, body []byte
 	req.Header.Set("Origin", "https://game.skport.com")
 	req.Header.Set("Referer", "https://game.skport.com/")
 
+	proxyUsed := "custom"
+	if c.HTTPClient == nil {
+		proxyUsed = describeProxy(req)
+	}
 	resp, err := c.httpClient().Do(req)
-	if err != nil && hasProxyEnv() {
+	if err != nil && c.HTTPClient == nil && proxyUsed != "direct" {
 		direct := &http.Client{Timeout: defaultRequestTimeout, Transport: &http.Transport{Proxy: nil}}
 		if dReq, rErr := http.NewRequestWithContext(ctx, http.MethodPost, fullURL, bytes.NewReader(body)); rErr == nil {
 			dReq.Header = req.Header.Clone()
@@ -887,13 +927,4 @@ func truncate(s string, max int) string {
 		return s
 	}
 	return s[:max] + "..."
-}
-
-func hasProxyEnv() bool {
-	for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"} {
-		if strings.TrimSpace(os.Getenv(k)) != "" {
-			return true
-		}
-	}
-	return false
 }

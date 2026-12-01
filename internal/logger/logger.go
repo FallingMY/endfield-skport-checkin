@@ -21,8 +21,25 @@ var (
 	logPath string
 )
 
-// Init configures the global slog logger to write both to stderr and a rotating
-// file inside logDir.
+// faultTolerantWriter writes to the log file first and treats stderr as
+// best-effort. On Windows GUI apps (-H windowsgui), os.Stderr has an invalid
+// handle and returns an error; io.MultiWriter(os.Stderr, f) would abort before
+// writing to f, silently dropping every log line.
+type faultTolerantWriter struct {
+	file   io.Writer
+	stderr io.Writer
+}
+
+func (w faultTolerantWriter) Write(p []byte) (int, error) {
+	n, err := w.file.Write(p)
+	if w.stderr != nil {
+		_, _ = w.stderr.Write(p)
+	}
+	return n, err
+}
+
+// Init configures the global slog logger to write to a rotating file inside
+// logDir (and best-effort to stderr when a console is attached).
 func Init(logDir string, debug bool) (string, error) {
 	mu.Lock()
 	defer mu.Unlock()
@@ -50,7 +67,7 @@ func Init(logDir string, debug bool) (string, error) {
 		level = slog.LevelDebug
 	}
 
-	w := io.MultiWriter(os.Stderr, f)
+	w := faultTolerantWriter{file: f, stderr: os.Stderr}
 	handler := slog.NewTextHandler(w, &slog.HandlerOptions{
 		Level: level,
 	})

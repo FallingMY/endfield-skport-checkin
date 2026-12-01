@@ -1215,7 +1215,7 @@ func runAutostartFlow(svc *AppService) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 65*time.Second)
 	defer cancel()
 
 	if svc.stateCache != nil {
@@ -1237,7 +1237,7 @@ func runAutostartFlow(svc *AppService) {
 	}
 
 	retryBase := 2 * time.Second
-	maxAttempts := 5
+	maxAttempts := 6
 	if svc.runMode == "mock" {
 		retryBase = 300 * time.Millisecond
 		maxAttempts = 4
@@ -1370,6 +1370,7 @@ func openToastWindow(svc *AppService, fromPanel bool) {
 			return
 		}
 		slog.Info("toast window closed, quitting app")
+		logger.Close()
 		mygo.App.Quit()
 	})
 
@@ -1404,6 +1405,7 @@ func openManualPanel(svc *AppService) {
 			toast.Close()
 		}
 		slog.Info("manual panel window closed, quitting app")
+		logger.Close()
 		mygo.App.Quit()
 	})
 
