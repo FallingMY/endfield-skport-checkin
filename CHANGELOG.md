@@ -2,6 +2,16 @@
 
 All notable changes to **Endfield SKPORT Check-In** are documented in this file.
 
+## [v0.1.4] - 2026-12-01
+
+### 中文更新说明
+- **更新应用图标**：替换全新的高分辨率正式应用图标（同步覆盖 macOS `.app` / `.icns`、Windows `.exe` 图标、「关于」页与仓库 README 图标）。
+
+### English Release Notes
+- **Updated app icon**: Replaced the application icon across macOS `.app`/`.icns`, Windows `.exe`, the in-app About page, and README documentation.
+
+---
+
 ## [v0.1.3] - 2026-12-01
 
 ### 中文更新说明
