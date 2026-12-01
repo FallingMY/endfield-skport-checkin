@@ -581,6 +581,9 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
   let proxyModeVal = boot.proxyMode || "system";
   let proxyUrlVal = boot.proxyUrl || "";
   let detectingProxy = false;
+  let proxyFeedbackTone: "" | "ok" | "err" = "";
+  let proxyFeedbackText = "";
+  let proxyInputInvalid = false;
   let delayVal = boot.autoCheckinDelaySec || 10;
   let openAtLoginVal = boot.openAtLogin;
 
@@ -857,19 +860,35 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
         </div>
 
         <div class="ed-field">
-          <span class="ed-field-label">
-            <span>${esc(m.fieldProxy)}</span>
-            <button type="button" class="ed-proxy-label-btn" id="btn-detect-proxy" ${detectingProxy ? "disabled" : ""}>${esc(detectingProxy ? m.btnDetectingProxy : m.btnDetectProxy)}</button>
-          </span>
-          <div class="ed-seg" id="seg-proxy" role="radiogroup" aria-label="${esc(m.ariaProxyMode)}">
-            <div class="ed-seg-indicator" aria-hidden="true"></div>
-            <button type="button" class="ed-seg-btn" data-val="system" aria-selected="${proxyModeVal === "system"}">${esc(m.proxySystem)}</button>
-            <button type="button" class="ed-seg-btn" data-val="manual" aria-selected="${proxyModeVal === "manual"}">${esc(m.proxyManual)}</button>
-            <button type="button" class="ed-seg-btn" data-val="direct" aria-selected="${proxyModeVal === "direct"}">${esc(m.proxyDirect)}</button>
-          </div>
-          <div class="ed-proxy-manual-row" id="proxy-manual-row" ${proxyModeVal === "manual" ? "" : "hidden"}>
-            <div class="ed-input-wrap">
-              <input class="ed-input" id="in-proxy-url" type="text" value="${esc(proxyUrlVal)}" placeholder="${esc(m.placeholderProxyUrl)}" autocomplete="off" />
+          <label class="ed-field-label" for="in-proxy-url"><span>${esc(m.fieldProxy)}</span></label>
+          <div class="ed-proxy-stack">
+            <div class="ed-seg" id="seg-proxy" role="radiogroup" aria-label="${esc(m.ariaProxyMode)}">
+              <div class="ed-seg-indicator" aria-hidden="true"></div>
+              <button type="button" class="ed-seg-btn" data-val="system" aria-selected="${proxyModeVal === "system"}">${esc(m.proxySystem)}</button>
+              <button type="button" class="ed-seg-btn" data-val="manual" aria-selected="${proxyModeVal === "manual"}">${esc(m.proxyManual)}</button>
+              <button type="button" class="ed-seg-btn" data-val="direct" aria-selected="${proxyModeVal === "direct"}">${esc(m.proxyDirect)}</button>
+            </div>
+            <div class="ed-collapse" id="proxy-manual-collapse" data-open="${proxyModeVal === "manual"}">
+              <div class="ed-collapse-inner" id="proxy-manual-inner" ${proxyModeVal === "manual" ? "" : "inert"}>
+                <div class="ed-proxy-manual-row">
+                  <div class="ed-input-wrap${proxyInputInvalid ? " is-invalid" : ""}" id="proxy-input-wrap">
+                    <input class="ed-input" id="in-proxy-url" type="text" value="${esc(proxyUrlVal)}" placeholder="${esc(m.placeholderProxyUrl)}" autocomplete="off" aria-invalid="${proxyInputInvalid}" aria-describedby="proxy-feedback-text" />
+                    <span class="ed-input-err-icon" aria-hidden="true">${ICON_STATUS_DANGER}</span>
+                  </div>
+                  <button type="button" class="ef-btn ef-btn-light ed-proxy-detect-btn${detectingProxy ? " is-loading" : ""}" id="btn-detect-proxy" aria-busy="${detectingProxy}">
+                    <span class="ef-spinner-slot-left" ${detectingProxy ? "" : "hidden"}><span class="ef-spinner-box"></span></span>
+                    <span id="btn-detect-proxy-label">${esc(detectingProxy ? m.btnDetectingProxy : m.btnDetectProxy)}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="ed-collapse is-compact" id="proxy-feedback-wrap" data-open="${Boolean(proxyFeedbackText)}">
+              <div class="ed-collapse-inner">
+                <div class="ed-proxy-feedback${proxyFeedbackTone === "ok" ? " tone-ok" : proxyFeedbackTone === "err" ? " tone-err" : ""}" id="proxy-feedback" role="${proxyFeedbackTone === "err" ? "alert" : "status"}">
+                  <span class="ed-proxy-feedback-icon" id="proxy-feedback-icon" aria-hidden="true">${proxyFeedbackTone === "ok" ? ICON_STATUS_SUCCESS : proxyFeedbackTone === "err" ? ICON_STATUS_DANGER : ""}</span>
+                  <span id="proxy-feedback-text">${esc(proxyFeedbackText)}</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -973,7 +992,50 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
       syncSegmentIndicator(segNotify, false);
     });
 
-    const savePrefsNow = async (rerenderForLang = false) => {
+    const proxyManualCollapse = document.getElementById("proxy-manual-collapse") as HTMLElement;
+    const proxyManualInner = document.getElementById("proxy-manual-inner") as HTMLElement;
+    const proxyInputWrap = document.getElementById("proxy-input-wrap") as HTMLElement;
+    const proxyUrlInput = document.getElementById("in-proxy-url") as HTMLInputElement;
+    const proxyFeedbackWrap = document.getElementById("proxy-feedback-wrap") as HTMLElement;
+    const proxyFeedbackEl = document.getElementById("proxy-feedback") as HTMLElement;
+    const proxyFeedbackIcon = document.getElementById("proxy-feedback-icon") as HTMLElement;
+    const proxyFeedbackTextEl = document.getElementById("proxy-feedback-text") as HTMLElement;
+    const detectProxyBtn = document.getElementById("btn-detect-proxy") as HTMLButtonElement;
+    const detectProxyLabel = document.getElementById("btn-detect-proxy-label") as HTMLElement;
+    const detectProxySpinner = detectProxyBtn.querySelector<HTMLElement>(".ef-spinner-slot-left")!;
+
+    const setProxyFeedback = (tone: "" | "ok" | "err", text: string, invalid = false) => {
+      proxyFeedbackTone = tone;
+      proxyFeedbackText = text;
+      proxyInputInvalid = invalid;
+      proxyInputWrap.classList.toggle("is-invalid", invalid);
+      proxyUrlInput.setAttribute("aria-invalid", String(invalid));
+      proxyFeedbackWrap.dataset.open = String(Boolean(text));
+      proxyFeedbackEl.className = `ed-proxy-feedback${tone === "ok" ? " tone-ok" : tone === "err" ? " tone-err" : ""}`;
+      proxyFeedbackEl.setAttribute("role", tone === "err" ? "alert" : "status");
+      proxyFeedbackIcon.innerHTML =
+        tone === "ok" ? ICON_STATUS_SUCCESS : tone === "err" ? ICON_STATUS_DANGER : "";
+      proxyFeedbackTextEl.textContent = text;
+    };
+
+    const setProxyManualOpen = (open: boolean) => {
+      proxyManualCollapse.dataset.open = String(open);
+      if (open) {
+        proxyManualInner.removeAttribute("inert");
+      } else {
+        proxyManualInner.setAttribute("inert", "");
+      }
+    };
+
+    const setDetectProxyBusy = (busy: boolean) => {
+      detectingProxy = busy;
+      detectProxyBtn.classList.toggle("is-loading", busy);
+      detectProxyBtn.setAttribute("aria-busy", String(busy));
+      detectProxySpinner.hidden = !busy;
+      detectProxyLabel.textContent = busy ? t().btnDetectingProxy : t().btnDetectProxy;
+    };
+
+    const savePrefsNow = async (rerenderForLang = false, fromProxy = false) => {
       try {
         const nextBoot = await AppService.savePreferences({
           autoCheckinDelaySec: delayVal,
@@ -1001,13 +1063,19 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
           }
           return;
         }
-        const proxyInputEl = document.getElementById("in-proxy-url") as HTMLInputElement | null;
-        if (proxyInputEl && proxyInputEl.value !== proxyUrlVal && document.activeElement !== proxyInputEl) {
-          proxyInputEl.value = proxyUrlVal;
+        if (proxyUrlInput.value !== proxyUrlVal && document.activeElement !== proxyUrlInput) {
+          proxyUrlInput.value = proxyUrlVal;
+        }
+        if (fromProxy && proxyInputInvalid) {
+          setProxyFeedback("", "", false);
         }
         prefMsgEl.className = "ed-pref-status ed-save-msg ok";
         prefMsgEl.textContent = t().msgPrefSaved;
       } catch (err) {
+        if (fromProxy) {
+          setProxyFeedback("err", String(err), true);
+          return;
+        }
         const target = document.getElementById("pref-msg") || prefMsgEl;
         target.className = "ed-pref-status ed-save-msg err";
         target.textContent = String(err);
@@ -1025,8 +1093,6 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
       });
     });
 
-    const proxyManualRow = document.getElementById("proxy-manual-row") as HTMLElement;
-    const proxyUrlInput = document.getElementById("in-proxy-url") as HTMLInputElement;
     segProxy.querySelectorAll<HTMLButtonElement>(".ed-seg-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const nextMode = btn.dataset.val || "system";
@@ -1034,19 +1100,31 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
         proxyModeVal = nextMode;
         segProxy.querySelectorAll(".ed-seg-btn").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
         syncSegmentIndicator(segProxy, true);
-        proxyManualRow.hidden = proxyModeVal !== "manual";
-        if (proxyModeVal === "manual") {
+        const isManual = proxyModeVal === "manual";
+        setProxyManualOpen(isManual);
+        if (!isManual) {
+          setProxyFeedback("", "", false);
+        } else {
           proxyUrlVal = proxyUrlInput.value.trim();
+          if (!proxyUrlVal) {
+            requestAnimationFrame(() => proxyUrlInput.focus());
+          }
         }
-        void savePrefsNow(false);
+        void savePrefsNow(false, true);
       });
+    });
+
+    proxyUrlInput.addEventListener("input", () => {
+      if (proxyInputInvalid) {
+        setProxyFeedback("", "", false);
+      }
     });
 
     const commitProxyUrl = () => {
       const nextUrl = proxyUrlInput.value.trim();
-      if (nextUrl === proxyUrlVal && boot.proxyUrl === nextUrl) return;
+      if (nextUrl === proxyUrlVal && boot.proxyUrl === nextUrl && !proxyInputInvalid) return;
       proxyUrlVal = nextUrl;
-      void savePrefsNow(false);
+      void savePrefsNow(false, true);
     };
     proxyUrlInput.addEventListener("blur", commitProxyUrl);
     proxyUrlInput.addEventListener("keydown", (e) => {
@@ -1057,36 +1135,31 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
       }
     });
 
-    document.getElementById("btn-detect-proxy")?.addEventListener("click", async () => {
+    detectProxyBtn.addEventListener("click", async () => {
       if (detectingProxy) return;
-      detectingProxy = true;
-      const btn = document.getElementById("btn-detect-proxy") as HTMLButtonElement | null;
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = t().btnDetectingProxy;
-      }
+      setDetectProxyBusy(true);
       try {
         const res = await AppService.detectProxy();
-        detectingProxy = false;
+        setDetectProxyBusy(false);
         if (res?.bootstrap) {
           boot = res.bootstrap;
           proxyModeVal = boot.proxyMode || proxyModeVal;
           proxyUrlVal = boot.proxyUrl || "";
         }
-        renderConfigPane();
-        const msgAfter = document.getElementById("pref-msg");
-        if (msgAfter && res?.message) {
-          msgAfter.className = `ed-pref-status ed-save-msg ${res.found ? "ok" : "err"}`;
-          msgAfter.textContent = res.message;
+        if (res?.found) {
+          segProxy.querySelectorAll<HTMLButtonElement>(".ed-seg-btn").forEach((b) => {
+            b.setAttribute("aria-selected", String(b.dataset.val === proxyModeVal));
+          });
+          syncSegmentIndicator(segProxy, true);
+          setProxyManualOpen(proxyModeVal === "manual");
+          proxyUrlInput.value = proxyUrlVal;
+          setProxyFeedback("ok", res.message || "", false);
+        } else {
+          setProxyFeedback("err", res?.message || "", false);
         }
       } catch (err) {
-        detectingProxy = false;
-        renderConfigPane();
-        const msgAfter = document.getElementById("pref-msg");
-        if (msgAfter) {
-          msgAfter.className = "ed-pref-status ed-save-msg err";
-          msgAfter.textContent = String(err);
-        }
+        setDetectProxyBusy(false);
+        setProxyFeedback("err", String(err), false);
       }
     });
 

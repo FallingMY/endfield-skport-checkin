@@ -1221,7 +1221,7 @@ body.panel-mode {
 .ed-field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .ed-field-label {
@@ -1241,13 +1241,20 @@ body.panel-mode {
 
 .ed-input-wrap {
   position: relative;
+  display: flex;
+  align-items: center;
   background: var(--ef-surface-sunken);
   border-bottom: 2px solid var(--ef-line-strong);
   transition: border-color var(--duration-fast) var(--ease-standard);
 }
 
+.ed-input-wrap:has(.ed-input:focus-visible) {
+  outline: 2px solid var(--ef-ink);
+  outline-offset: 2px;
+}
+
 @media (hover: hover) {
-  .ed-input-wrap:hover:not(:focus-within) {
+  .ed-input-wrap:hover:not(:focus-within):not(.is-invalid) {
     border-bottom-color: var(--ef-ink-secondary);
   }
 }
@@ -1271,7 +1278,17 @@ body.panel-mode {
   transition: transform var(--duration-base) var(--ease-exit);
 }
 
+.ed-input-wrap.is-invalid {
+  border-bottom-color: var(--ef-danger);
+}
+
+.ed-input-wrap.is-invalid::before {
+  display: none;
+}
+
 .ed-input {
+  flex: 1;
+  min-width: 0;
   width: 100%;
   height: 34px;
   padding: 0 10px;
@@ -1282,6 +1299,21 @@ body.panel-mode {
   font-size: 12px;
   outline: none;
   user-select: text;
+}
+
+.ed-input-err-icon {
+  display: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 10px;
+  flex-shrink: 0;
+  color: var(--ef-danger);
+}
+
+.ed-input-wrap.is-invalid .ed-input-err-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .ed-input::placeholder {
@@ -1608,34 +1640,105 @@ body.panel-mode {
   color: var(--ef-ink-secondary);
 }
 
-.ed-proxy-label-btn {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  color: var(--ef-ink-secondary);
-  font-family: var(--font-sans);
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  transition: color var(--duration-fast) var(--ease-standard);
+.ed-proxy-stack {
+  display: flex;
+  flex-direction: column;
 }
 
-@media (hover: hover) {
-  .ed-proxy-label-btn:hover {
-    color: var(--ef-ink);
-  }
+/* 按高度平滑展开/收起（对齐 endfield-ui motion.md 0fr ↔ 1fr 规范） */
+.ed-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  margin: 0 -4px;
+  transition: grid-template-rows var(--duration-fast) var(--ease-standard),
+              opacity var(--duration-fast) var(--ease-standard);
 }
 
-.ed-proxy-label-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
+.ed-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows var(--duration-base) var(--ease-emphasis),
+              opacity var(--duration-fast) var(--ease-standard);
+}
+
+.ed-collapse.is-compact[data-open="true"] {
+  transition: grid-template-rows var(--duration-fast) var(--ease-standard),
+              opacity var(--duration-fast) var(--ease-standard);
+}
+
+.ed-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
 }
 
 .ed-proxy-manual-row {
-  margin-top: 6px;
-  animation: ef-fade-in var(--duration-fast) var(--ease-standard) both;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 6px 4px 4px;
+}
+
+.ed-proxy-manual-row .ed-input-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.ed-proxy-detect-btn {
+  height: 34px;
+  min-width: 96px;
+  padding: 0 14px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.ed-proxy-detect-btn .ef-spinner-slot-left {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 9px;
+  height: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.ed-proxy-detect-btn.is-loading {
+  padding-left: 24px;
+  padding-right: 12px;
+  cursor: progress;
+}
+
+.ed-proxy-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 4px 4px 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ef-ink-secondary);
+}
+
+.ed-proxy-feedback-icon {
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ed-proxy-feedback.tone-ok {
+  color: var(--ef-success);
+  font-weight: 500;
+}
+
+.ed-proxy-feedback.tone-err {
+  color: var(--ef-danger);
+  font-weight: 500;
 }
 
 .ed-enc-note {
