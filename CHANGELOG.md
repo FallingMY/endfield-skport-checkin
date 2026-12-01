@@ -2,6 +2,20 @@
 
 All notable changes to **Endfield SKPORT Check-In** are documented in this file.
 
+## [v0.1.2] - 2026-12-01
+
+### 中文更新说明
+- **新增 Windows / macOS 系统代理自动感知**：支持自动读取 Windows 注册表系统代理（`Internet Settings` 中的 `ProxyEnable` / `ProxyServer` / `ProxyOverride`）与 macOS 系统代理（`scutil --proxy`），关闭 TUN 仅开系统代理时也能正常访问 SKPORT 接口；同时开机自启重试增至 6 次，实时重读系统代理以兼容代理软件延迟启动。
+- **修复 Windows GUI 日志丢失**：修复 Windows 无控制台模式下 `os.Stderr` 无效句柄导致 `io.MultiWriter` 中断、日志文件未写入的问题，并在全部窗口退出路径补齐日志刷盘。
+- **优化诊断日志与 404 报错提示**：每条请求日志新增 `proxy=` 字段显示实际代理或直连状态；遇到 SKPORT 返回 HTML 404（常见于未走代理直连触发地区限制）时，界面展示清晰易读的中文/英文提示，不再直接平铺原始 HTML。
+
+### English Release Notes
+- **Automatic OS system proxy detection (Windows & macOS)**: Reads live Windows Registry system proxy (`ProxyEnable`, `ProxyServer`, `ProxyOverride`) and macOS `scutil --proxy` settings (with env var precedence), so check-in works reliably under standard System Proxy mode as well as TUN mode. Autostart retry window increased to 6 attempts to survive delayed proxy startup on boot.
+- **Fix missing logs on Windows GUI builds**: Replaced `io.MultiWriter(os.Stderr, file)` with a fault-tolerant writer that writes to the log file first and ignores invalid `stderr` handles under `-H windowsgui`, plus explicit log flush on all window close paths.
+- **Improved diagnostics & HTML 404 error formatting**: Added `proxy=<url|direct>` to SKPORT HTTP logs and replaced raw HTML 404 dumps in the UI alert with a clear geo-block / proxy hint.
+
+---
+
 ## [v0.1.1] - 2026-11-30
 
 ### 中文更新说明
