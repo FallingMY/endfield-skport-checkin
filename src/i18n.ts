@@ -18,6 +18,7 @@ export interface Messages {
   ariaIncrease: string;
   ariaSignedNotify: string;
   ariaLanguage: string;
+  ariaProxyMode: string;
   ariaServer: string;
 
   // Tabs
@@ -109,6 +110,13 @@ export interface Messages {
   langSystem: string;
   langZh: string;
   langEn: string;
+  fieldProxy: string;
+  proxySystem: string;
+  proxyManual: string;
+  proxyDirect: string;
+  btnDetectProxy: string;
+  btnDetectingProxy: string;
+  placeholderProxyUrl: string;
   fieldDelay: string;
   fieldDelayUnit: string;
   fieldSignedNotify: string;
@@ -170,6 +178,7 @@ const zhHans: Messages = {
   ariaIncrease: "增加",
   ariaSignedNotify: "已签到提示方式",
   ariaLanguage: "界面语言",
+  ariaProxyMode: "网络代理模式",
   ariaServer: "服务器",
 
   tabStatus: "今日签到",
@@ -255,6 +264,13 @@ const zhHans: Messages = {
   langSystem: "跟随系统",
   langZh: "简体中文",
   langEn: "English",
+  fieldProxy: "网络代理",
+  proxySystem: "跟随系统",
+  proxyManual: "手动",
+  proxyDirect: "直连",
+  btnDetectProxy: "自动识别端口",
+  btnDetectingProxy: "识别中...",
+  placeholderProxyUrl: "例如 http://127.0.0.1:7897 或 socks5://127.0.0.1:10808",
   fieldDelay: "自动签到倒计时",
   fieldDelayUnit: "秒",
   fieldSignedNotify: "已签到时提示",
@@ -314,6 +330,7 @@ const enUS: Messages = {
   ariaIncrease: "Increase",
   ariaSignedNotify: "Already signed notification mode",
   ariaLanguage: "Interface language",
+  ariaProxyMode: "Network proxy mode",
   ariaServer: "Server region",
 
   tabStatus: "Check-In",
@@ -399,6 +416,13 @@ const enUS: Messages = {
   langSystem: "System",
   langZh: "简体中文",
   langEn: "English",
+  fieldProxy: "Network Proxy",
+  proxySystem: "System",
+  proxyManual: "Manual",
+  proxyDirect: "Direct",
+  btnDetectProxy: "Auto-Detect Port",
+  btnDetectingProxy: "Scanning...",
+  placeholderProxyUrl: "e.g. http://127.0.0.1:7897 or socks5://127.0.0.1:10808",
   fieldDelay: "Auto Check-In Delay",
   fieldDelayUnit: "sec",
   fieldSignedNotify: "When Already Signed",

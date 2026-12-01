@@ -55,6 +55,9 @@ export interface BootstrapState {
   language: string;
   /** "zh_Hans" | "en_US" */
   resolvedLanguage: string;
+  /** "system" | "manual" | "direct" */
+  proxyMode: string;
+  proxyUrl: string;
   openAtLogin: boolean;
   logPath: string;
   configPath: string;
@@ -65,6 +68,21 @@ export interface BootstrapState {
   roleNickname: string;
   credMasked: string;
   tokenMasked: string;
+}
+
+/** DetectProxyResult reports the outcome of one-click local/system proxy discovery. */
+export interface DetectProxyResult {
+  found: boolean;
+  proxy?: DetectedProxy;
+  bootstrap: BootstrapState;
+  message: string;
+}
+
+export interface DetectedProxy {
+  url: string;
+  source: string;
+  label: string;
+  proto: string;
 }
 
 export interface RewardItem {
@@ -99,6 +117,8 @@ export interface SavePreferencesInput {
   autoCheckinDelaySec: number;
   signedNotifyMode: string;
   language: string;
+  proxyMode: string;
+  proxyUrl: string;
   openAtLogin: boolean;
 }
 
@@ -155,6 +175,12 @@ export const AppService = {
    */
   closeToast: bind<[string], void>("AppService.CloseToast", (reason: string) => [reason]),
   /**
+   * DetectProxy probes system proxy settings and common local proxy ports
+   * (Clash/Mihomo, v2rayN, Surge, Shadowsocks, etc.), automatically filling and
+   * saving the discovered proxy into manual mode when found.
+   */
+  detectProxy: bind<[], DetectProxyResult | null>("AppService.DetectProxy", () => []),
+  /**
    * FetchRolesForManual queries bound Endfield roles using either newly typed
    * cred/token or the currently saved encrypted credentials.
    */
@@ -176,7 +202,7 @@ export const AppService = {
   saveConfig: bind<[SaveConfigInput], SaveConfigResult | null>("AppService.SaveConfig", (in_: SaveConfigInput) => [in_]),
   /**
    * SavePreferences immediately persists non-credential preferences (delay,
-   * already-signed notify mode, language, open-at-login) without re-validating credentials.
+   * already-signed notify mode, language, proxy, open-at-login) without re-validating credentials.
    */
   savePreferences: bind<[SavePreferencesInput], BootstrapState>("AppService.SavePreferences", (in_: SavePreferencesInput) => [in_]),
   /**

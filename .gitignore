@@ -5,6 +5,7 @@ node_modules/
 mygo_windows_*.syso
 .DS_Store
 *.log
+/log/
 .vault.key
 .agents/
 docs/skport-signin.zip

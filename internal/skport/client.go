@@ -104,15 +104,14 @@ type Client struct {
 }
 
 // NewClient constructs a Client pointing at zonai.skport.com.
+// Leaving HTTPClient nil lets requestJSON/postSimpleJSON use the shared
+// proxy-aware HTTP client (supporting system, manual, and direct proxy modes).
 func NewClient(onRefresh RefreshCallback) *Client {
 	return &Client{
 		BaseURL:      DefaultBaseURL,
 		GryphlineURL: DefaultGryphlineURL,
-		HTTPClient: &http.Client{
-			Timeout: defaultRequestTimeout,
-		},
-		Now:       time.Now,
-		OnRefresh: onRefresh,
+		Now:          time.Now,
+		OnRefresh:    onRefresh,
 	}
 }
 

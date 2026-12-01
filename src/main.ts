@@ -578,6 +578,9 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
   let serverVal = boot.server || "2";
   let signedModeVal = boot.signedNotifyMode || "popup";
   let langVal = boot.language || "system";
+  let proxyModeVal = boot.proxyMode || "system";
+  let proxyUrlVal = boot.proxyUrl || "";
+  let detectingProxy = false;
   let delayVal = boot.autoCheckinDelaySec || 10;
   let openAtLoginVal = boot.openAtLogin;
 
@@ -647,6 +650,8 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
     serverVal = boot.server || "2";
     signedModeVal = boot.signedNotifyMode || "popup";
     langVal = boot.language || "system";
+    proxyModeVal = boot.proxyMode || "system";
+    proxyUrlVal = boot.proxyUrl || "";
     delayVal = boot.autoCheckinDelaySec || 10;
     openAtLoginVal = boot.openAtLogin;
     renderPanelShellChrome();
@@ -851,6 +856,24 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
           </div>
         </div>
 
+        <div class="ed-field">
+          <span class="ed-field-label">
+            <span>${esc(m.fieldProxy)}</span>
+            <button type="button" class="ed-proxy-label-btn" id="btn-detect-proxy" ${detectingProxy ? "disabled" : ""}>${esc(detectingProxy ? m.btnDetectingProxy : m.btnDetectProxy)}</button>
+          </span>
+          <div class="ed-seg" id="seg-proxy" role="radiogroup" aria-label="${esc(m.ariaProxyMode)}">
+            <div class="ed-seg-indicator" aria-hidden="true"></div>
+            <button type="button" class="ed-seg-btn" data-val="system" aria-selected="${proxyModeVal === "system"}">${esc(m.proxySystem)}</button>
+            <button type="button" class="ed-seg-btn" data-val="manual" aria-selected="${proxyModeVal === "manual"}">${esc(m.proxyManual)}</button>
+            <button type="button" class="ed-seg-btn" data-val="direct" aria-selected="${proxyModeVal === "direct"}">${esc(m.proxyDirect)}</button>
+          </div>
+          <div class="ed-proxy-manual-row" id="proxy-manual-row" ${proxyModeVal === "manual" ? "" : "hidden"}>
+            <div class="ed-input-wrap">
+              <input class="ed-input" id="in-proxy-url" type="text" value="${esc(proxyUrlVal)}" placeholder="${esc(m.placeholderProxyUrl)}" autocomplete="off" />
+            </div>
+          </div>
+        </div>
+
         <div class="ed-grid-2">
           <div class="ed-field">
             <span class="ed-field-label"><span>${esc(m.fieldDelay)}</span><span class="ed-field-hint">${esc(m.fieldDelayUnit)}</span></span>
@@ -939,11 +962,13 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
       </form>`;
 
     const segLang = document.getElementById("seg-lang")!;
+    const segProxy = document.getElementById("seg-proxy")!;
     const segServer = document.getElementById("seg-server");
     const segNotify = document.getElementById("seg-notify")!;
     const prefMsgEl = document.getElementById("pref-msg")!;
     requestAnimationFrame(() => {
       syncSegmentIndicator(segLang, false);
+      syncSegmentIndicator(segProxy, false);
       if (segServer && manualExpanded) syncSegmentIndicator(segServer, false);
       syncSegmentIndicator(segNotify, false);
     });
@@ -954,10 +979,14 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
           autoCheckinDelaySec: delayVal,
           signedNotifyMode: signedModeVal,
           language: langVal,
+          proxyMode: proxyModeVal,
+          proxyUrl: proxyUrlVal,
           openAtLogin: openAtLoginVal,
         });
         boot = nextBoot;
         langVal = boot.language || langVal;
+        proxyModeVal = boot.proxyMode || proxyModeVal;
+        proxyUrlVal = boot.proxyUrl ?? proxyUrlVal;
         signedModeVal = boot.signedNotifyMode || signedModeVal;
         delayVal = boot.autoCheckinDelaySec || delayVal;
         openAtLoginVal = boot.openAtLogin;
@@ -971,6 +1000,10 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
             msgAfter.textContent = t().msgPrefSaved;
           }
           return;
+        }
+        const proxyInputEl = document.getElementById("in-proxy-url") as HTMLInputElement | null;
+        if (proxyInputEl && proxyInputEl.value !== proxyUrlVal && document.activeElement !== proxyInputEl) {
+          proxyInputEl.value = proxyUrlVal;
         }
         prefMsgEl.className = "ed-pref-status ed-save-msg ok";
         prefMsgEl.textContent = t().msgPrefSaved;
@@ -990,6 +1023,71 @@ async function renderPanel(boot: BootstrapState, initialTab: PanelTab = "status"
         syncSegmentIndicator(segLang, true);
         void savePrefsNow(true);
       });
+    });
+
+    const proxyManualRow = document.getElementById("proxy-manual-row") as HTMLElement;
+    const proxyUrlInput = document.getElementById("in-proxy-url") as HTMLInputElement;
+    segProxy.querySelectorAll<HTMLButtonElement>(".ed-seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextMode = btn.dataset.val || "system";
+        if (nextMode === proxyModeVal) return;
+        proxyModeVal = nextMode;
+        segProxy.querySelectorAll(".ed-seg-btn").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+        syncSegmentIndicator(segProxy, true);
+        proxyManualRow.hidden = proxyModeVal !== "manual";
+        if (proxyModeVal === "manual") {
+          proxyUrlVal = proxyUrlInput.value.trim();
+        }
+        void savePrefsNow(false);
+      });
+    });
+
+    const commitProxyUrl = () => {
+      const nextUrl = proxyUrlInput.value.trim();
+      if (nextUrl === proxyUrlVal && boot.proxyUrl === nextUrl) return;
+      proxyUrlVal = nextUrl;
+      void savePrefsNow(false);
+    };
+    proxyUrlInput.addEventListener("blur", commitProxyUrl);
+    proxyUrlInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        commitProxyUrl();
+        proxyUrlInput.blur();
+      }
+    });
+
+    document.getElementById("btn-detect-proxy")?.addEventListener("click", async () => {
+      if (detectingProxy) return;
+      detectingProxy = true;
+      const btn = document.getElementById("btn-detect-proxy") as HTMLButtonElement | null;
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = t().btnDetectingProxy;
+      }
+      try {
+        const res = await AppService.detectProxy();
+        detectingProxy = false;
+        if (res?.bootstrap) {
+          boot = res.bootstrap;
+          proxyModeVal = boot.proxyMode || proxyModeVal;
+          proxyUrlVal = boot.proxyUrl || "";
+        }
+        renderConfigPane();
+        const msgAfter = document.getElementById("pref-msg");
+        if (msgAfter && res?.message) {
+          msgAfter.className = `ed-pref-status ed-save-msg ${res.found ? "ok" : "err"}`;
+          msgAfter.textContent = res.message;
+        }
+      } catch (err) {
+        detectingProxy = false;
+        renderConfigPane();
+        const msgAfter = document.getElementById("pref-msg");
+        if (msgAfter) {
+          msgAfter.className = "ed-pref-status ed-save-msg err";
+          msgAfter.textContent = String(err);
+        }
+      }
     });
 
     document.getElementById("btn-web-login")?.addEventListener("click", async () => {

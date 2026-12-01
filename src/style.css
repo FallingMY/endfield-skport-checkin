@@ -1608,6 +1608,36 @@ body.panel-mode {
   color: var(--ef-ink-secondary);
 }
 
+.ed-proxy-label-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--ef-ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .ed-proxy-label-btn:hover {
+    color: var(--ef-ink);
+  }
+}
+
+.ed-proxy-label-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ed-proxy-manual-row {
+  margin-top: 6px;
+  animation: ef-fade-in var(--duration-fast) var(--ease-standard) both;
+}
+
 .ed-enc-note {
   font-family: var(--font-tech);
   font-size: 11px;

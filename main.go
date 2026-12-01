@@ -68,6 +68,8 @@ type BootstrapState struct {
 	SignedNotifyMode    string               `json:"signedNotifyMode"`
 	Language            string               `json:"language"`         // "system" | "zh_Hans" | "en_US"
 	ResolvedLanguage    string               `json:"resolvedLanguage"` // "zh_Hans" | "en_US"
+	ProxyMode           string               `json:"proxyMode"`        // "system" | "manual" | "direct"
+	ProxyURL            string               `json:"proxyUrl"`
 	OpenAtLogin         bool                 `json:"openAtLogin"`
 	LogPath             string               `json:"logPath"`
 	ConfigPath          string               `json:"configPath"`
@@ -98,7 +100,17 @@ type SavePreferencesInput struct {
 	AutoCheckinDelaySec int    `json:"autoCheckinDelaySec"`
 	SignedNotifyMode    string `json:"signedNotifyMode"`
 	Language            string `json:"language"`
+	ProxyMode           string `json:"proxyMode"`
+	ProxyURL            string `json:"proxyUrl"`
 	OpenAtLogin         bool   `json:"openAtLogin"`
+}
+
+// DetectProxyResult reports the outcome of one-click local/system proxy discovery.
+type DetectProxyResult struct {
+	Found     bool                  `json:"found"`
+	Proxy     *skport.DetectedProxy `json:"proxy,omitempty"`
+	Bootstrap BootstrapState        `json:"bootstrap"`
+	Message   string                `json:"message"`
 }
 
 // SaveConfigResult reports save success plus optional immediate auth verification.
@@ -191,7 +203,7 @@ func (s *AppService) SetLanguage(lang string) (BootstrapState, error) {
 }
 
 // SavePreferences immediately persists non-credential preferences (delay,
-// already-signed notify mode, language, open-at-login) without re-validating credentials.
+// already-signed notify mode, language, proxy, open-at-login) without re-validating credentials.
 func (s *AppService) SavePreferences(in SavePreferencesInput) (BootstrapState, error) {
 	cfg, err := s.store.Load()
 	if err != nil {
@@ -207,10 +219,25 @@ func (s *AppService) SavePreferences(in SavePreferencesInput) (BootstrapState, e
 	if strings.TrimSpace(in.Language) != "" {
 		cfg.Language = config.NormalizeLanguage(in.Language)
 	}
+	if strings.TrimSpace(in.ProxyMode) != "" {
+		cfg.ProxyMode = config.NormalizeProxyMode(in.ProxyMode)
+	}
+	if cfg.ProxyMode == "manual" {
+		normURL, normErr := skport.NormalizeUserProxyURL(in.ProxyURL)
+		if normErr != nil {
+			return BootstrapState{}, normErr
+		}
+		cfg.ProxyURL = normURL
+	} else if strings.TrimSpace(in.ProxyURL) != "" {
+		if normURL, normErr := skport.NormalizeUserProxyURL(in.ProxyURL); normErr == nil {
+			cfg.ProxyURL = normURL
+		}
+	}
 	if err := s.store.Save(cfg); err != nil {
 		slog.Error("failed to save preferences", "err", err)
 		return BootstrapState{}, err
 	}
+	skport.SetProxyConfig(cfg.ProxyMode, cfg.ProxyURL)
 	if in.OpenAtLogin != mygo.App.OpenAtLogin() {
 		if err := mygo.App.SetOpenAtLogin(in.OpenAtLogin); err != nil {
 			slog.Warn("SetOpenAtLogin failed", "open_at_login", in.OpenAtLogin, "err", err)
@@ -220,9 +247,59 @@ func (s *AppService) SavePreferences(in SavePreferencesInput) (BootstrapState, e
 		"delay_sec", cfg.AutoCheckinDelaySec,
 		"signed_notify_mode", cfg.SignedNotifyMode,
 		"language", cfg.Language,
+		"proxy_mode", cfg.ProxyMode,
+		"proxy_url", cfg.ProxyURL,
 		"open_at_login", in.OpenAtLogin,
 	)
 	return s.GetBootstrap(), nil
+}
+
+// DetectProxy probes system proxy settings and common local proxy ports
+// (Clash/Mihomo, v2rayN, Surge, Shadowsocks, etc.), automatically filling and
+// saving the discovered proxy into manual mode when found.
+func (s *AppService) DetectProxy() (*DetectProxyResult, error) {
+	cfg, err := s.store.Load()
+	if err != nil {
+		cfg = config.DefaultConfig()
+	}
+	lang := s.resolvedLanguage(cfg)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	detected := skport.DetectLocalProxy(ctx)
+	if detected == nil {
+		slog.Info("local proxy auto-detection found no active proxy")
+		return &DetectProxyResult{
+			Found:     false,
+			Bootstrap: s.GetBootstrap(),
+			Message:   tr(lang, "未检测到运行中的本地代理端口，请确认代理客户端已启动或手动填写", "No active local proxy detected. Ensure your proxy client is running or enter one manually."),
+		}, nil
+	}
+
+	cfg.ProxyMode = "manual"
+	cfg.ProxyURL = detected.URL
+	if err := s.store.Save(cfg); err != nil {
+		return nil, err
+	}
+	skport.SetProxyConfig(cfg.ProxyMode, cfg.ProxyURL)
+
+	slog.Info("auto-detected and saved local proxy",
+		"url", detected.URL,
+		"source", detected.Source,
+		"label", detected.Label,
+		"proto", detected.Proto,
+	)
+	return &DetectProxyResult{
+		Found:     true,
+		Proxy:     detected,
+		Bootstrap: s.GetBootstrap(),
+		Message: tr(
+			lang,
+			fmt.Sprintf("已识别并填入：%s（%s）", detected.URL, detected.Label),
+			fmt.Sprintf("Detected & applied: %s (%s)", detected.URL, detected.Label),
+		),
+	}, nil
 }
 
 // OpenExternalURL opens an https:// URL in the user's default browser.
@@ -318,6 +395,8 @@ func (s *AppService) GetBootstrap() BootstrapState {
 		SignedNotifyMode:    cfg.SignedNotifyMode,
 		Language:            config.NormalizeLanguage(cfg.Language),
 		ResolvedLanguage:    resolvedLang,
+		ProxyMode:           config.NormalizeProxyMode(cfg.ProxyMode),
+		ProxyURL:            cfg.ProxyURL,
 		OpenAtLogin:         mygo.App.OpenAtLogin(),
 		LogPath:             logger.Path(),
 		ConfigPath:          s.store.Path(),
@@ -1160,6 +1239,10 @@ func main() {
 			slog.Warn("another instance is already running, exiting")
 			mygo.App.Quit()
 			return
+		}
+
+		if initCfg, loadErr := store.Load(); loadErr == nil {
+			skport.SetProxyConfig(initCfg.ProxyMode, initCfg.ProxyURL)
 		}
 
 		isAutostart := *flagAutostart || mygo.App.WasOpenedAtLogin()

@@ -73,6 +73,20 @@ type AppConfig struct {
 	AutoCheckinDelaySec int         `json:"autoCheckinDelaySec"` // default 10
 	SignedNotifyMode    string      `json:"signedNotifyMode"`    // "popup" | "native" | "silent"
 	Language            string      `json:"language"`            // "system" | "zh_Hans" | "en_US"
+	ProxyMode           string      `json:"proxyMode,omitempty"` // "system" | "manual" | "direct"
+	ProxyURL            string      `json:"proxyUrl,omitempty"`  // e.g. "http://127.0.0.1:7897" or "socks5://127.0.0.1:10808"
+}
+
+// NormalizeProxyMode canonicalizes proxy mode values.
+func NormalizeProxyMode(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "manual":
+		return "manual"
+	case "direct", "none", "off":
+		return "direct"
+	default:
+		return "system"
+	}
 }
 
 // NormalizeLanguage canonicalizes user language preference values.
@@ -118,6 +132,7 @@ func DefaultConfig() AppConfig {
 		AutoCheckinDelaySec: 10,
 		SignedNotifyMode:    "popup",
 		Language:            "system",
+		ProxyMode:           "system",
 	}
 }
 
@@ -202,6 +217,8 @@ func (s *Store) Load() (AppConfig, error) {
 		cfg.SignedNotifyMode = "popup"
 	}
 	cfg.Language = NormalizeLanguage(cfg.Language)
+	cfg.ProxyMode = NormalizeProxyMode(cfg.ProxyMode)
+	cfg.ProxyURL = strings.TrimSpace(cfg.ProxyURL)
 	if cfg.Credentials.Server == "" {
 		cfg.Credentials.Server = "2"
 	}
@@ -220,6 +237,8 @@ func (s *Store) Save(cfg AppConfig) error {
 		cfg.SignedNotifyMode = "popup"
 	}
 	cfg.Language = NormalizeLanguage(cfg.Language)
+	cfg.ProxyMode = NormalizeProxyMode(cfg.ProxyMode)
+	cfg.ProxyURL = strings.TrimSpace(cfg.ProxyURL)
 
 	diskCfg := cfg
 	if strings.TrimSpace(diskCfg.Credentials.Cred) != "" || strings.TrimSpace(diskCfg.Credentials.Token) != "" {
