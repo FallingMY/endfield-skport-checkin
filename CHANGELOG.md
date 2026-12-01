@@ -2,6 +2,20 @@
 
 All notable changes to **Endfield SKPORT Check-In** are documented in this file.
 
+## [v0.1.3] - 2026-12-01
+
+### 中文更新说明
+- **修复系统代理未实际生效的问题**：修复 `skport.NewClient()` 覆盖默认 `HTTPClient` 导致请求落入 `proxy=custom`、绕过 Windows / macOS 系统代理自动感知的回归缺陷。
+- **新增网络代理配置与一键自动识别端口**：设置页新增「网络代理」三段切换（跟随系统 / 手动 / 直连）；切到「手动」后可自定义 HTTP / HTTPS / SOCKS5 代理地址，或点击「自动识别」并发探测系统代理与常见本地代理端口（Clash / Mihomo、v2rayN、Surge、Shadowsocks 等），通过真实 HTTP CONNECT / SOCKS5 握手验证后自动填入并持久化。
+- **对齐 `endfield-ui` 表单与动效规范**：手动地址行与校验反馈采用 `0fr ↔ 1fr` 平滑展开收起、标准点阵浅灰按钮与旋转小方块加载态、输入框非法地址红底线 + 菱形错误图标及就近状态反馈。
+
+### English Release Notes
+- **Fix system proxy bypass (`proxy=custom`)**: Fixed `skport.NewClient()` instantiating a default `http.Client` that bypassed `defaultSystemProxyClient` and OS system proxy resolution on Windows & macOS.
+- **Add Network Proxy settings & one-click local port auto-detection**: Added a 3-way **Network Proxy** selector (`System / Manual / Direct`) in Settings. Manual mode supports custom `http` / `https` / `socks5` proxy URLs and an **Auto-Detect** action that probes OS/env proxies and common local proxy ports in parallel using real HTTP CONNECT / SOCKS5 protocol handshakes before auto-filling and saving.
+- **Refined proxy UI per `endfield-ui` specs**: Added smooth `0fr ↔ 1fr` collapse transitions, aligned height `light` button with square spinner loading indicator, invalid input red underline + diamond error icon, and inline field feedback.
+
+---
+
 ## [v0.1.2] - 2026-12-01
 
 ### 中文更新说明
